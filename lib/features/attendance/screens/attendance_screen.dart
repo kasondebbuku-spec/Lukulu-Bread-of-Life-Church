@@ -7,6 +7,7 @@ import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../models/attendance_record.dart';
 import '../../../repositories/repository_providers.dart';
+import '../attendance_matching.dart';
 import '../../../core/theme/app_theme.dart';
 
 class AttendanceScreen extends ConsumerStatefulWidget {
@@ -156,17 +157,34 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               message: 'No attendance records yet.\nLog a service to get started.',
             );
           }
+          final lines = attendanceLines(docs);
           return ListView.builder(
-            itemCount: docs.length,
+            itemCount: lines.length,
             itemBuilder: (context, index) {
-              final record = docs[index];
+              final line = lines[index];
+              final record = line.record;
+              final breakdown = record.men != null &&
+                      record.women != null &&
+                      record.children != null
+                  ? 'Men ${record.men}, Women ${record.women}, Children ${record.children}'
+                  : null;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.how_to_reg)),
                   title: Text(formatDate(record.date)),
-                  subtitle: Text(
-                      'Attended: ${record.count}  •  New: ${record.newVisitors}'),
+                  subtitle: Text([
+                    // A form does not count new visitors, so none is shown for it.
+                    record.fromIncomeForm
+                        ? 'Attended: ${record.count}'
+                        : 'Attended: ${record.count}  •  New: ${record.newVisitors}',
+                    if (breakdown != null) breakdown,
+                    if (record.fromIncomeForm) 'From a Sunday Income Form',
+                    if (line.alsoOnIncomeForm)
+                      'Also on the Sunday Income Form',
+                    if (line.differsOnSameDay)
+                      'This date has a different count too. If they are one service, check which is right.',
+                  ].join('\n')),
                   trailing: canEdit
                       ? IconButton(
                           tooltip: 'Delete',

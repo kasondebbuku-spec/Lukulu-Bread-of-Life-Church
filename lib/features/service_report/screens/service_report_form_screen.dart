@@ -13,6 +13,7 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/warning_box.dart';
 import '../../../models/giving_record.dart';
 import '../../../models/service_report.dart';
+import '../../attendance/widgets/attendance_from_tracker.dart';
 import '../../giving/widgets/signature_pad_field.dart';
 
 /// One row of a numbered list: one box, or two (a name and its details).
@@ -606,6 +607,17 @@ class _ServiceReportFormScreenState extends ConsumerState<ServiceReportFormScree
                       const SizedBox(width: 8),
                       _count('children', 'Children'),
                     ]),
+                    AttendanceFromTracker(
+                      date: _date,
+                      men: _text['men']!,
+                      women: _text['women']!,
+                      children: _text['children']!,
+                      includeFromIncomeForms: true,
+                      // Filled in by the app is not unsaved typing.
+                      beforeFill: () => _prefilling = true,
+                      afterFill: () => _prefilling = false,
+                      onFilled: () => setState(() {}),
+                    ),
                     const SizedBox(height: 8),
                     Text('Total: $attendance',
                         key: const Key('sr-attendance-total'),
@@ -619,8 +631,9 @@ class _ServiceReportFormScreenState extends ConsumerState<ServiceReportFormScree
                     const Padding(
                       padding: EdgeInsets.only(top: 4),
                       child: Text(
-                          'This report does not add to Giving or Attendance. Those come '
-                          'from the Sunday Income Form.',
+                          'This report does not add to Giving or Attendance. Giving comes '
+                          'from the Sunday Income Form; attendance from the Attendance '
+                          'Tracker and that form.',
                           style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     ),
                     const Divider(height: 40),

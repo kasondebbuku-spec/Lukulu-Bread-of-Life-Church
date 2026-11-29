@@ -18,6 +18,7 @@ import '../../../models/forex_entry.dart';
 import '../../../models/giving_record.dart';
 import '../../../models/sunday_income_form.dart';
 import '../../../repositories/repository_providers.dart';
+import '../../attendance/widgets/attendance_from_tracker.dart';
 import '../zmw_denominations.dart';
 import '../../../core/utils/currency_format.dart';
 import '../giving_theme.dart';
@@ -739,6 +740,14 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                           ),
                         ),
                       ],
+                    ),
+                    AttendanceFromTracker(
+                      date: _serviceDate,
+                      men: _menController,
+                      women: _womenController,
+                      children: _childrenController,
+                      // Another form's entry belongs to another service.
+                      includeFromIncomeForms: false,
                     ),
                   ],
                 ),

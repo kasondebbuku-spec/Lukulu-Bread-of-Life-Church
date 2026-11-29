@@ -12,6 +12,12 @@ class AttendanceRecord {
   final int? women;
   final int? children;
 
+  /// The Sunday Income Form that made this entry; empty when it was typed into
+  /// the Attendance Tracker. The form's repository writes it.
+  final String incomeFormId;
+
+  bool get fromIncomeForm => incomeFormId.isNotEmpty;
+
   const AttendanceRecord({
     required this.id,
     required this.date,
@@ -20,6 +26,7 @@ class AttendanceRecord {
     this.men,
     this.women,
     this.children,
+    this.incomeFormId = '',
   });
 
   factory AttendanceRecord.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -36,6 +43,7 @@ class AttendanceRecord {
       men: (data['men'] as num?)?.toInt(),
       women: (data['women'] as num?)?.toInt(),
       children: (data['children'] as num?)?.toInt(),
+      incomeFormId: data['incomeFormId'] as String? ?? '',
     );
   }
 

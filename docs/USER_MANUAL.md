@@ -208,7 +208,9 @@ totals (Kwacha) and the list of recorded contributions.
 - **Record Contribution** - a single named gift. Fill in **Member Name**,
   **Amount (ZMW)** and **Category** (Tithe, Offering, Seed, Thanksgiving or
   Pledge). Optionally use **Link to member account** to attach the gift to a
-  registered member so it appears in that member's **My Giving**.
+  registered member so it appears in that member's **My Giving**. The list shows
+  everyone registered, and says how many that is; if it says **Loading
+  members...**, wait a moment.
 - **Sunday Income Form** - the full weekly count (next section).
 
 > Deleting a single giving record asks you to confirm first.
@@ -270,11 +272,17 @@ Good to know:
    *Alms giving*) with its amount. **Add row** for more. There is no cash count
    for the expenses: they are just listed. The total is taken off the grand
    total, and the Natsave deposit changes as you add expenses.
-7. **Attendance.** Enter **Men**, **Women** and **Children**.
-8. **Sign-off.** Fill in **Prepared By** (pre-filled with your name),
-    **Checked By** and **Collected By**. Under each name there is a box where the
-    person can **draw their signature** with a finger or mouse; tap **Clear** to
-    redo it. Signatures are optional. (While you draw, the page will not scroll.)
+7. **Attendance.** Enter **Men**, **Women** and **Children**. If someone has
+   already counted that Sunday in the **Attendance Tracker**, the boxes are
+   **filled in for you**. What you have typed is never written over: if the
+   Tracker differs, or has more than one count for the day (morning and evening),
+   tap the button with the numbers for **this** service. Always check they belong
+   to this service.
+8. **Sign-off.** Fill in **Prepared By** (pre-filled with your name). **Checked
+    By** and **Collected By** can be filled in now or **left for later** (see
+    *Signing later*). Under each name there is a box where the person can **draw
+    their signature** with a finger or mouse; tap **Clear** to redo it. A drawn
+    signature needs the person's name. (While you draw, the page will not scroll.)
 9. **Totals (live).** The card above the Save button shows cash, forex, cheques
     and the **Grand Total**. Straight after it come **Less: Total Expenses** and the
     **Net Amount**, which is the grand total with the expenses deducted. Below
@@ -285,12 +293,33 @@ Good to know:
 10. Tap **Save Form**.
     - If something required is still empty, the form is **not** saved. A gold
       message just above the button says exactly what is missing (for example
-      *Not saved yet. Please fill in: Men, Women, Children, Checked By*), and the
+      *Not saved yet. Please fill in: Men, Women, Children*), and the
       form scrolls to the first section that needs it.
     - If the save fails (no connection, or the account is not allowed to save),
       a message says **Could not save** and why, and nothing is stored.
     - When it works you see **Saved. You can find it again in Giving > Sunday
       Income Forms.** and the saved form opens.
+
+### Signing later
+Save the form even if someone has not signed. The list of forms then shows, in
+gold, **Not yet signed** and who is missing.
+
+1. Open the form (**Giving -> Sunday Income Forms -> tap the form**).
+2. Under **Sign-off**, tap **Sign** beside the person's line.
+3. Check the figures, type the person's name (it is filled in if it was saved),
+   let them **draw their signature**, and tap **Save signature**.
+
+- **Sign** is offered to the **Finance Officer, Admin and Pastor**. Anyone else
+  who needs to sign (for example a Deacon who collected) signs on one of their
+  devices.
+- It adds **only that signature**; the figures are not touched. A signature added
+  this way cannot be signed over with **Sign**.
+- The **Activity log** records which signature was added, under whose name, and
+  by whose account.
+- Signing needs an internet connection.
+- **Editing** the figures keeps the signatures already on the form. If you change
+  figures after people have signed, ask them to check again and redraw.
+- Older forms marked **Read-only** cannot be signed in the app.
 
 ### Finding what was entered
 Every saved form records **who entered it and when**.
@@ -474,7 +503,17 @@ to these roles.
 
 **Attendance** (Elders, Deacons, Deaconesses, Pastor, Secretariat, Admin). Tap **+**
 for **Add Attendance Record**: enter **Men**, **Women**, **Children** and **New
-Visitors**. (Attendance also arrives automatically from every Sunday Income Form.)
+Visitors**. Check the **date** if you are entering it after the service.
+
+**Enter it once.** A count in the Tracker is brought into that day's **Sunday
+Income Form** and **Sunday Service Report**, and Home shows the latest count.
+Saved forms and reports are not changed on their own: open one to edit it and tap
+the button with the Tracker's numbers. Attendance saved with a Sunday Income Form
+also appears in the Tracker; when it matches a count typed there, the service is
+listed **once** and marked **Also on the Sunday Income Form**. If one date has two
+different counts, the Tracker says so: check them if they are for the same
+service. The Finance Officer can read the Tracker for this, but cannot change
+counts typed into it.
 
 **Events** (everyone views; Secretariat and Admin manage). Add an event with a
 title, date and location. Upcoming events also appear on Home.
@@ -651,7 +690,10 @@ It follows the paper from top to bottom:
    leaders on duty, announcements, **exhortation** (title and reading) and the **main
    word** (preacher, title, reading and a summary), **testimonies** and the closing prayer.
 3. **Attendance** (men, women, children; the total is added up) and **collections**
-   (pledges, thanks giving, seed, offering, tithe; the total is added up).
+   (pledges, thanks giving, seed, offering, tithe; the total is added up). If the
+   **Attendance Tracker** or a Sunday Income Form already has that date's count,
+   it is **filled in for you**; where there is more than one, or yours differs,
+   tap the button with the right numbers.
 4. **Announcements:** visitors and where they come from, notifications (absent with
    apology, patients, new babies...), special offering and next week's leaders on duty.
 5. **Signatures** for the Secretary, Treasurer and Elder (type each name; they can sign
@@ -662,8 +704,10 @@ during the service and open the report again to finish it. If you try to leave w
 unsaved typing, the app asks first. If a report for the same date and service type is
 already saved, it warns you before saving a second one.
 
-> The report does **not** add to Giving or Attendance. Those come from the **Sunday
-> Income Form**, so nothing is counted twice.
+> The report does **not** add to Giving or Attendance, so nothing is counted twice.
+> Giving comes from the **Sunday Income Form**; attendance comes from the
+> **Attendance Tracker** and that form. A count typed only into this report does
+> not go back to the Tracker.
 
 ### Reading and printing
 Open **Past reports**, tap a report, then **Print** or **Download PDF** (laid out like

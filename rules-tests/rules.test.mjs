@@ -615,8 +615,10 @@ async function main() {
     assertFails(updateDoc(doc(ctxFor('member2'), 'attendance/linked1'), { count: 1 })));
   await check('oversight CANNOT delete form attendance', () =>
     assertFails(deleteDoc(doc(ctxFor('oversight1'), 'attendance/linked1'))));
-  await check('finance still CANNOT read attendance', () =>
-    assertFails(getDoc(doc(ctxFor('finance1'), 'attendance/linked1'))));
+  await check('finance CAN read attendance, to fill in an income form', () =>
+    assertSucceeds(getDoc(doc(ctxFor('finance1'), 'attendance/linked1'))));
+  await check('finance CAN list the attendance tracker', () =>
+    assertSucceeds(getDocs(collection(ctxFor('finance1'), 'attendance'))));
   await seedDoc('income_forms/edit1', { service: 'sunday' });
   await seedDoc('giving/edit1_tithe', { memberName: 'Tithe', amount: 100, incomeFormId: 'edit1' });
   await seedDoc('attendance/edit1_attendance', { incomeFormId: 'edit1', count: 10 });

@@ -177,7 +177,9 @@ service cloud.firestore {
     }
 
     match /attendance/{id} {
-      allow read: if canManageAttendance();
+      // Finance reads it so a Sunday Income Form can be filled in from the
+      // tracker; it still cannot change what was typed there.
+      allow read: if canManageAttendance() || canManageGiving();
       // Finance can edit or delete only the attendance records a Sunday Income
       // Form created (they carry its incomeFormId), and cannot relink them.
       allow update: if canManageAttendance() || (canManageGiving()
