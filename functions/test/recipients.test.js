@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  rolesOf, hasAnyRole, selectRecipients, newRequests, LEADER_ROLES,
+  rolesOf, hasAnyRole, selectRecipients, newRequests, prayerShareRoles, LEADER_ROLES,
 } = require('../lib/recipients');
 
 const users = [
@@ -116,4 +116,18 @@ test('an Admin deciding a request asks for nothing new', () => {
 test('an unrelated profile change asks for nothing', () => {
   const same = { requestedRoles: ['elder'], requestedPosition: { ministry: 'Choir', title: 'Leader' } };
   assert.deepEqual(newRequests(same, { ...same, name: 'x' }), { roles: [], position: null });
+});
+
+test('a shared prayer request is announced to Elders only, or to the leaders', () => {
+  assert.deepEqual(prayerShareRoles('elders'), ['elder']);
+  assert.deepEqual(prayerShareRoles('leaders'), ['elder', 'deacon', 'deaconess']);
+  assert.deepEqual(prayerShareRoles(undefined), []);
+  assert.deepEqual(prayerShareRoles('everyone'), []);
+  const people = [
+    { uid: 'e', roles: ['elder'] }, { uid: 'd', roles: ['deacon'] },
+    { uid: 's', roles: ['secretariat'] }, { uid: 'm', roles: ['member'] },
+  ];
+  assert.deepEqual(selectRecipients(people, { roles: prayerShareRoles('elders') }), ['e']);
+  assert.deepEqual(selectRecipients(people, { roles: prayerShareRoles('leaders') }), ['e', 'd']);
+  assert.deepEqual(selectRecipients(people, { roles: prayerShareRoles('x') }), []);
 });

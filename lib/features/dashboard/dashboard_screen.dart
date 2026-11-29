@@ -276,7 +276,9 @@ class DashboardScreen extends ConsumerWidget {
       title: 'Prayer Request Wall',
       subtitle: role.readablePrayerAudiences.isNotEmpty
           ? 'Review intercessory wall'
-          : 'Your submitted requests',
+          : role.readablePrayerShares.isNotEmpty
+              ? 'Pray for what has been shared'
+              : 'Your submitted requests',
       count: prayerRequests.maybeWhen(
           data: (p) => '${p.length}', orElse: () => '…'),
       icon: Icons.volunteer_activism,

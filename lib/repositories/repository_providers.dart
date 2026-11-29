@@ -136,6 +136,7 @@ final prayerRequestsProvider = StreamProvider<List<PrayerRequest>>((ref) {
   return ref.watch(prayerRepositoryProvider).watchVisible(
         userId: user?.uid,
         audiences: role.readablePrayerAudiences,
+        shares: role.readablePrayerShares,
       );
 });
 

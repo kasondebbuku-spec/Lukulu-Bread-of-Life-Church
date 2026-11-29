@@ -44,6 +44,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
             request: result.text,
             status: 'pending',
             audience: result.audience,
+            mayShare: result.mayShare,
           ));
       if (mounted) _say('Prayer request posted.');
     } catch (_) {
@@ -59,10 +60,13 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
         submitLabel: 'Save',
         initialText: request.request,
         initialAudience: request.audience,
+        initialMayShare: request.mayShare,
       ),
     );
     if (result == null || !mounted) return;
-    if (result.text == request.request && result.audience == request.audience) {
+    if (result.text == request.request &&
+        result.audience == request.audience &&
+        result.mayShare == request.mayShare) {
       return;
     }
 
@@ -70,7 +74,9 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
       await ref.read(prayerRepositoryProvider).updateDetails(request.id,
           text: result.text,
           // While the choice is off, an edit changes the wording only.
-          audience: prayerSharingChoiceEnabled ? result.audience : null);
+          audience: prayerSharingChoiceEnabled ? result.audience : null,
+          mayShare:
+              result.mayShare == request.mayShare ? null : result.mayShare);
       if (mounted) _say('Prayer request updated.');
     } catch (_) {
       if (mounted) _say('Could not save your changes. Please try again.');
@@ -87,6 +93,41 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
     }
   }
 
+  /// The Pastor choosing who else may pray for a request, or stopping.
+  Future<void> _share(PrayerRequest request, PrayerShare? share) async {
+    if (share != null) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Share with ${share.label}?'),
+          content: Text(
+              "${request.userName}'s name and this request will be visible to "
+              '${share.who}, so they can pray.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                key: const Key('confirm-share'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Share')),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
+    try {
+      await ref.read(prayerRepositoryProvider).share(request.id, share);
+      if (mounted) {
+        _say(share == null
+            ? 'Sharing stopped. Only you and its author can read it.'
+            : 'Shared with ${share.label}.');
+      }
+    } catch (_) {
+      if (mounted) _say('Could not change who it is shared with. Please try again.');
+    }
+  }
+
   Future<void> _toggleStatus(PrayerRequest request) async {
     try {
       await ref
@@ -99,10 +140,13 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canModerate = ref.watch(userRoleProvider).maybeWhen(
-          data: (role) => role.canSeeAllPrayerRequests,
-          orElse: () => false,
+    final access = ref.watch(userRoleProvider).maybeWhen(
+          data: (role) => role,
+          orElse: () => UserAccess.member,
         );
+    // Who may mark or delete other people's requests: only those whose role reads
+    // them (the Pastor). Someone a request was merely shared with can only read.
+    final canModerate = access.readablePrayerAudiences.isNotEmpty;
     final currentUserId = ref.watch(currentUserIdProvider);
     final requestsAsync = ref.watch(prayerRequestsProvider);
 
@@ -115,7 +159,9 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
               icon: Icons.volunteer_activism_outlined,
               message: canModerate
                   ? 'No prayer requests yet.'
-                  : 'You have not submitted any prayer requests.\nTap + to share one.',
+                  : access.readablePrayerShares.isNotEmpty
+                      ? 'Nothing has been shared with you yet.\nTap + to add your own.'
+                      : 'You have not submitted any prayer requests.\nTap + to share one.',
             );
           }
           return ListView.builder(
@@ -124,11 +170,16 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
             itemBuilder: (context, index) {
               final request = requests[index];
               final isOwner = currentUserId != null && request.userId == currentUserId;
+              final moderates =
+                  access.readablePrayerAudiences.contains(request.audience);
               return _PrayerCard(
                 request: request,
-                showRequester: canModerate,
+                // Anyone reading someone else's request is told whose it is.
+                showRequester: moderates || !isOwner,
                 isOwner: isOwner,
-                canModerate: canModerate,
+                canModerate: moderates,
+                canShare: access.canSharePrayers,
+                onShare: (share) => _share(request, share),
                 onEdit: () => _editPrayerRequest(request),
                 onToggleStatus: () => _toggleStatus(request),
                 onDelete: () => _deletePrayerRequest(request),
@@ -156,12 +207,14 @@ class _PrayerDialog extends StatefulWidget {
     required this.submitLabel,
     this.initialText = '',
     this.initialAudience = PrayerAudience.defaultForNew,
+    this.initialMayShare = false,
   });
 
   final String title;
   final String submitLabel;
   final String initialText;
   final PrayerAudience initialAudience;
+  final bool initialMayShare;
 
   @override
   State<_PrayerDialog> createState() => _PrayerDialogState();
@@ -171,6 +224,7 @@ class _PrayerDialogState extends State<_PrayerDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _controller = TextEditingController(text: widget.initialText);
   late PrayerAudience _audience = widget.initialAudience;
+  late bool _mayShare = widget.initialMayShare;
 
   @override
   void dispose() {
@@ -180,8 +234,8 @@ class _PrayerDialogState extends State<_PrayerDialog> {
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      Navigator.pop(
-          context, _PrayerDraft(_controller.text.trim(), _audience));
+      Navigator.pop(context,
+          _PrayerDraft(_controller.text.trim(), _audience, _mayShare));
     }
   }
 
@@ -227,6 +281,20 @@ class _PrayerDialogState extends State<_PrayerDialog> {
                     ],
                   ),
                 ),
+              if (!prayerSharingChoiceEnabled)
+                CheckboxListTile(
+                  key: const Key('may-share'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                      'The Pastor may share this so leaders can pray with me'),
+                  subtitle: const Text(
+                      'With the Elders only, or with the Elders, Deacons and '
+                      'Deaconesses. Leave unticked to keep it between you and '
+                      'the Pastor.'),
+                  value: _mayShare,
+                  onChanged: (v) => setState(() => _mayShare = v ?? false),
+                ),
               if (prayerSharingChoiceEnabled) const SizedBox(height: 12),
               if (prayerSharingChoiceEnabled)
               DropdownButtonFormField<PrayerAudience>(
@@ -258,9 +326,10 @@ class _PrayerDialogState extends State<_PrayerDialog> {
 
 /// What the writing dialog hands back.
 class _PrayerDraft {
-  const _PrayerDraft(this.text, this.audience);
+  const _PrayerDraft(this.text, this.audience, this.mayShare);
   final String text;
   final PrayerAudience audience;
+  final bool mayShare;
 }
 
 class _PrayerCard extends StatelessWidget {
@@ -269,6 +338,8 @@ class _PrayerCard extends StatelessWidget {
     required this.showRequester,
     required this.isOwner,
     required this.canModerate,
+    required this.canShare,
+    required this.onShare,
     required this.onEdit,
     required this.onToggleStatus,
     required this.onDelete,
@@ -278,6 +349,10 @@ class _PrayerCard extends StatelessWidget {
   final bool showRequester;
   final bool isOwner;
   final bool canModerate;
+
+  /// The signed-in person is the Pastor.
+  final bool canShare;
+  final void Function(PrayerShare? share) onShare;
   final VoidCallback onEdit;
   final VoidCallback onToggleStatus;
   final VoidCallback onDelete;
@@ -329,10 +404,25 @@ class _PrayerCard extends StatelessWidget {
                         // older request was marked.
                         label: prayerSharingChoiceEnabled
                             ? request.audience.label
-                            : PrayerAudience.pastor.label,
+                            : request.sharedWith != null
+                                ? 'Shared: ${request.sharedWith!.label}'
+                                : PrayerAudience.pastor.label,
                         color: AppColors.primary,
-                        icon: Icons.lock_outline,
+                        icon: request.sharedWith != null
+                            ? Icons.group_outlined
+                            : Icons.lock_outline,
                       ),
+                      // So the Pastor knows what may be shared, and an author
+                      // what they allowed.
+                      if (canShare && !isOwner)
+                        Text(
+                            request.mayShare
+                                ? 'May be shared'
+                                : 'Not to be shared',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      if (isOwner && request.mayShare && request.sharedWith == null)
+                        Text('You allow the Pastor to share this',
+                            style: Theme.of(context).textTheme.bodySmall),
                       if (showRequester)
                         Text('From: ${request.userName}',
                             style: Theme.of(context).textTheme.bodySmall),
@@ -351,10 +441,23 @@ class _PrayerCard extends StatelessWidget {
                   if (value == 'edit') onEdit();
                   if (value == 'delete') onDelete();
                   if (value == 'toggle') onToggleStatus();
+                  if (value == 'unshare') onShare(null);
+                  for (final s in PrayerShare.values) {
+                    if (value == 'share-${s.value}') onShare(s);
+                  }
                 },
                 itemBuilder: (context) => [
                   if (isOwner)
                     const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  if (canShare && request.mayShare)
+                    for (final s in PrayerShare.values)
+                      if (request.sharedWith != s)
+                        PopupMenuItem(
+                            value: 'share-${s.value}',
+                            child: Text('Share with ${s.label}')),
+                  if (canShare && request.sharedWith != null)
+                    const PopupMenuItem(
+                        value: 'unshare', child: Text('Stop sharing')),
                   PopupMenuItem(
                     value: 'toggle',
                     child: Text(request.isAnswered ? 'Mark as pending' : 'Mark as answered'),

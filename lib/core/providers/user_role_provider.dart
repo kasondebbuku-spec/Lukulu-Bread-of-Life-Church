@@ -160,6 +160,19 @@ class UserAccess {
   bool get canSeeAllPrayerRequests =>
       roles.any((r) => r.canSeeAllPrayerRequests);
 
+  /// Only the Pastor chooses which prayer requests to share.
+  bool get canSharePrayers => roles.contains(UserRole.pastor);
+
+  /// Which of the Pastor's shared prayer requests this person may read.
+  /// Mirrors `sharedPrayerForMe` in firestore.rules.
+  Set<PrayerShare> get readablePrayerShares => {
+        if (roles.contains(UserRole.elder)) PrayerShare.elders,
+        if (roles.contains(UserRole.elder) ||
+            roles.contains(UserRole.deacon) ||
+            roles.contains(UserRole.deaconess))
+          PrayerShare.leaders,
+      };
+
   /// Everything shared with any of this person's roles.
   Set<PrayerAudience> get readablePrayerAudiences =>
       roles.expand((r) => r.readablePrayerAudiences).toSet();

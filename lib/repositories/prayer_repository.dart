@@ -10,8 +10,9 @@ class PrayerRepository extends FirestoreRepository<PrayerRequest> {
   PrayerRepository(FirebaseFirestore firestore)
       : super(firestore, FirestoreCollections.prayerRequests);
 
-  /// Everything this person may read: their own requests, plus any that were
-  /// shared with one of [audiences] (empty for an ordinary member).
+  /// Everything this person may read: their own requests, any their role reads
+  /// ([audiences], empty for an ordinary member) and any the Pastor shared with
+  /// them ([shares]).
   ///
   /// Firestore rules do not filter, so each query has to ask only for what the
   /// rules allow; the two results are merged here. Not named `watchAll` --
@@ -19,11 +20,14 @@ class PrayerRepository extends FirestoreRepository<PrayerRequest> {
   Stream<List<PrayerRequest>> watchVisible({
     required String? userId,
     required Set<PrayerAudience> audiences,
+    Set<PrayerShare> shares = const {},
   }) {
     final queries = <Query<Map<String, dynamic>>>[
       if (userId != null) col.where('userId', isEqualTo: userId),
       if (audiences.isNotEmpty)
         col.where('audience', whereIn: audiences.map((a) => a.value).toList()),
+      if (shares.isNotEmpty)
+        col.where('sharedWith', whereIn: shares.map((s) => s.value).toList()),
     ];
     return mergeSnapshots(queries.map((q) =>
         q.snapshots().map((s) => s.docs.map(fromDoc).toList())));
@@ -82,9 +86,22 @@ class PrayerRepository extends FirestoreRepository<PrayerRequest> {
   /// Rewords a request and, when [audience] is given, changes who may read it
   /// (the author may do this; see firestore.rules).
   Future<void> updateDetails(String id,
-          {required String text, PrayerAudience? audience}) =>
+          {required String text, PrayerAudience? audience, bool? mayShare}) =>
       col.doc(id).update({
         'request': text,
         if (audience != null) 'audience': audience.value,
+        if (mayShare != null) 'mayShare': mayShare,
+        // Taking permission away also stops any sharing straight away.
+        if (mayShare == false) ...{
+          'sharedWith': FieldValue.delete(),
+          'sharedAt': FieldValue.delete(),
+        },
+      });
+
+  /// The Pastor sharing a request ([share]), or stopping ([share] null).
+  Future<void> share(String id, PrayerShare? share) => col.doc(id).update({
+        'sharedWith': share?.value ?? FieldValue.delete(),
+        'sharedAt':
+            share == null ? FieldValue.delete() : FieldValue.serverTimestamp(),
       });
 }

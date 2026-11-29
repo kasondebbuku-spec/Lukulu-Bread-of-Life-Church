@@ -33,6 +33,29 @@ enum PrayerAudience {
       .firstWhere((a) => a.value == raw, orElse: () => PrayerAudience.leaders);
 }
 
+/// Whom the Pastor has shared one request with, so they can pray. Only the Pastor
+/// sets it, and only on a request whose author allowed sharing.
+enum PrayerShare {
+  elders('elders', 'Elders only', 'the Elders'),
+  leaders('leaders', 'Leaders', 'the Elders, Deacons and Deaconesses');
+
+  const PrayerShare(this.value, this.label, this.who);
+
+  /// What is stored in the database.
+  final String value;
+  final String label;
+
+  /// Who that is, in a sentence.
+  final String who;
+
+  static PrayerShare? fromValue(Object? raw) {
+    for (final s in PrayerShare.values) {
+      if (s.value == raw) return s;
+    }
+    return null;
+  }
+}
+
 class PrayerRequest {
   final String id;
   final String userId;
@@ -42,6 +65,12 @@ class PrayerRequest {
   final PrayerAudience audience;
   final DateTime? createdAt;
 
+  /// The author allows the Pastor to share it. Off unless they tick the box.
+  final bool mayShare;
+
+  /// Whom the Pastor has shared it with (null: only the Pastor and the author).
+  final PrayerShare? sharedWith;
+
   const PrayerRequest({
     required this.id,
     required this.userId,
@@ -50,6 +79,8 @@ class PrayerRequest {
     required this.status,
     this.audience = PrayerAudience.defaultForNew,
     this.createdAt,
+    this.mayShare = false,
+    this.sharedWith,
   });
 
   bool get isAnswered => status == 'answered';
@@ -64,6 +95,10 @@ class PrayerRequest {
       status: data['status'] as String? ?? 'pending',
       audience: PrayerAudience.fromValue(data['audience'] as String?),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      mayShare: data['mayShare'] == true,
+      sharedWith: data['mayShare'] == true
+          ? PrayerShare.fromValue(data['sharedWith'])
+          : null,
     );
   }
 
@@ -73,6 +108,7 @@ class PrayerRequest {
         'request': request,
         'status': status,
         'audience': audience.value,
+        'mayShare': mayShare,
         'createdAt': FieldValue.serverTimestamp(),
       };
 

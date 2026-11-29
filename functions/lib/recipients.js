@@ -50,6 +50,13 @@ function newRequests(before, after) {
   return { roles, position: changed ? p : null };
 }
 
+/** Who hears that a prayer request was shared with `elders` or `leaders`. */
+function prayerShareRoles(sharedWith) {
+  if (sharedWith === 'elders') return ['elder'];
+  if (sharedWith === 'leaders') return ['elder', 'deacon', 'deaconess'];
+  return [];
+}
+
 /** Roles that may post announcements (and so read "leaders only" ones). */
 const LEADER_ROLES = ['admin', 'secretariat', 'elder', 'deacon', 'deaconess', 'pastor'];
 
@@ -72,5 +79,6 @@ function selectRecipients(users, who) {
 }
 
 module.exports = {
-  rolesOf, hasAnyRole, selectRecipients, askedRoles, newRequests, LEADER_ROLES, NON_MEMBER_ROLES,
+  rolesOf, hasAnyRole, selectRecipients, askedRoles, newRequests, prayerShareRoles,
+  LEADER_ROLES, NON_MEMBER_ROLES,
 };

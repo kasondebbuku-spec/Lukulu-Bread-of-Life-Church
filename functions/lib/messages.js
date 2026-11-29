@@ -66,6 +66,14 @@ function approvalNeeded(name, { roles = [], position = null }) {
   };
 }
 
+/** The Pastor shared a prayer request. Nothing about it is put on the lock screen. */
+function prayerShared() {
+  return {
+    title: 'Prayer request shared',
+    body: 'The Pastor has shared a prayer request. Open Prayer to pray.',
+  };
+}
+
 function incomeFormSaved(form) {
   const service = form.service === 'evening' ? 'Evening' : 'Morning';
   const by = form.enteredBy || form.preparedBy || '';
@@ -93,5 +101,5 @@ function newEvent(e) {
 
 module.exports = {
   snippet, dateText, newReport, reportReviewed, approvalNeeded, incomeFormSaved,
-  announcement, newEvent, ROLE_LABELS,
+  announcement, newEvent, prayerShared, ROLE_LABELS,
 };

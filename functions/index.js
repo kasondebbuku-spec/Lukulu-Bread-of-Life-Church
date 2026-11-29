@@ -14,7 +14,9 @@ const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } =
   require('firebase-functions/v2/firestore');
 const { logger } = require('firebase-functions');
 
-const { selectRecipients, newRequests, LEADER_ROLES } = require('./lib/recipients');
+const {
+  selectRecipients, newRequests, prayerShareRoles, LEADER_ROLES,
+} = require('./lib/recipients');
 const { deliver } = require('./lib/send');
 const msg = require('./lib/messages');
 
@@ -93,4 +95,17 @@ exports.onEventCreated = onDocumentCreated('events/{id}', async (event) => {
   const e = event.data && event.data.data();
   if (!e) return;
   await notify({ everyone: true }, msg.newEvent(e), 'event');
+});
+
+// The Pastor shared a prayer request: tell those it was shared with (never what
+// it says or whose it is, which could show on a locked screen).
+exports.onPrayerShared = onDocumentUpdated('prayer_requests/{id}', async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  if (!before || !after || !after.sharedWith || before.sharedWith === after.sharedWith) return;
+  await notify(
+    { roles: prayerShareRoles(after.sharedWith), exclude: [after.userId] },
+    msg.prayerShared(),
+    'prayer shared',
+  );
 });

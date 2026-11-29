@@ -417,13 +417,39 @@ service cloud.firestore {
 
     // A member always sees their own requests. Everyone else sees only what the
     // author shared with their group (see canSeePrayer above).
+    // The Pastor may also share one request at a time with the Elders, or with the
+    // Elders, Deacons and Deaconesses, so they can pray. Only requests whose author
+    // ticked "may share" can be shared (`sharedWith` can exist only then), and the
+    // people it is shared with can read it and nothing else.
+    function sharedPrayerForMe(data) {
+      return ('sharedWith' in data) && (
+        (data.sharedWith == 'elders' && hasRole('elder'))
+        || (data.sharedWith == 'leaders'
+            && (hasRole('elder') || hasRole('deacon') || hasRole('deaconess'))));
+    }
+    // A request never carries a share its author has not allowed.
+    function shareAllowed(data) {
+      return (!('mayShare' in data) || data.mayShare is bool)
+        && (!('sharedWith' in data) || data.get('mayShare', false) == true);
+    }
+
     match /prayer_requests/{id} {
       // A new request must say who may see it.
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid
         && request.resource.data.audience is string
-        && validPrayerAudience(request.resource.data.audience);
+        && validPrayerAudience(request.resource.data.audience)
+        && shareAllowed(request.resource.data)
+        && !('sharedWith' in request.resource.data) && !('sharedAt' in request.resource.data);
       allow read: if isSignedIn()
-                  && (resource.data.userId == request.auth.uid || canSeePrayer(resource.data));
+                  && (resource.data.userId == request.auth.uid || canSeePrayer(resource.data)
+                      || sharedPrayerForMe(resource.data));
+      // The Pastor sharing a request, or stopping.
+      allow update: if hasRole('pastor')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith', 'sharedAt'])
+        && shareAllowed(request.resource.data)
+        && ((!('sharedWith' in request.resource.data) && !('sharedAt' in request.resource.data))
+            || (request.resource.data.sharedWith in ['elders', 'leaders']
+                && request.resource.data.sharedAt == request.time));
       // Someone who may see a request can mark it answered or pending, and delete it,
       // but cannot reword it or widen who sees it. The author may reword it, mark it,
       // change who sees it, and delete it -- but cannot change whose it is or touch
@@ -433,7 +459,15 @@ service cloud.firestore {
             && request.resource.data.status in ['pending', 'answered'])
         || (isSignedIn() && resource.data.userId == request.auth.uid
             && request.resource.data.userId == resource.data.userId
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['request', 'status', 'audience'])
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['request', 'status', 'audience', 'mayShare', 'sharedWith', 'sharedAt'])
+            // The author may allow or stop sharing, and may take a share away, but
+            // only the Pastor can create or change one.
+            && shareAllowed(request.resource.data)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sharedWith'])
+                || !('sharedWith' in request.resource.data))
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sharedAt'])
+                || !('sharedAt' in request.resource.data))
             && request.resource.data.status in ['pending', 'answered']
             // The audience may stay as it is, or become a currently allowed one.
             && (request.resource.data.get('audience', 'pastor') == resource.data.get('audience', 'pastor')

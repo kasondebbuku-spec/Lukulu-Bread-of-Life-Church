@@ -97,3 +97,10 @@ test('a new event says what, when and where', () => {
   );
   assert.equal(m.newEvent({ title: 'Picnic', date: new Date('2026-12-26T07:00:00Z'), location: '' }).body, '26 Dec 2026');
 });
+
+test('a shared prayer alert shows neither the request nor whose it is', () => {
+  assert.deepEqual(m.prayerShared(), {
+    title: 'Prayer request shared',
+    body: 'The Pastor has shared a prayer request. Open Prayer to pray.',
+  });
+});

@@ -1202,6 +1202,108 @@ async function main() {
     assertSucceeds(setDoc(doc(ctxFor('ed_new'), 'users/ed_new'),
       { role: 'member', email: 'ed_new@test.com', phone: '260971234567', requestedRoles: ['elder'] })));
 
+  console.log('\n--- The Pastor sharing a prayer request ---');
+  for (const [uid, role] of [['ps_pastor', 'pastor'], ['ps_elder', 'elder'], ['ps_deacon', 'deacon'], ['ps_deaconess', 'deaconess'], ['ps_sec', 'secretariat'], ['ps_fin', 'finance'], ['ps_admin', 'admin'], ['ps_member', 'member'], ['ps_author', 'member']]) {
+    await seedDoc('users/' + uid, { email: uid + '@test.com', roles: [role] });
+  }
+  const psReq = (extra = {}) => ({ userId: 'ps_author', userName: 'Author', request: 'Pray for me', status: 'pending', audience: 'pastor', ...extra });
+  const prDoc = (uid, id) => doc(ctxFor(uid), 'prayer_requests/' + id);
+  const prCol = (uid) => collection(ctxFor(uid), 'prayer_requests');
+  await seedDoc('prayer_requests/ps_ok', psReq({ mayShare: true }));
+  await seedDoc('prayer_requests/ps_ok2', psReq({ mayShare: true }));
+  await seedDoc('prayer_requests/ps_no', psReq({ mayShare: false }));
+  await seedDoc('prayer_requests/ps_old', psReq()); // written before the box existed
+  await seedDoc('prayer_requests/ps_e', psReq({ mayShare: true, sharedWith: 'elders', sharedAt: ts('2026-11-28') }));
+  await seedDoc('prayer_requests/ps_l', psReq({ mayShare: true, sharedWith: 'leaders', sharedAt: ts('2026-11-28') }));
+  const shareWith = (to) => ({ sharedWith: to, sharedAt: serverTimestamp() });
+
+  await check('a request CAN be written allowing sharing, or not', async () => {
+    await assertSucceeds(addDoc(prCol('ps_author'), psReq({ mayShare: true })));
+    await assertSucceeds(addDoc(prCol('ps_author'), psReq({ mayShare: false })));
+    await assertSucceeds(addDoc(prCol('ps_author'), psReq()));
+  });
+  await check('a request CANNOT be written already shared', () =>
+    assertFails(addDoc(prCol('ps_author'), psReq({ mayShare: true, sharedWith: 'leaders' }))));
+  await check('the permission must be a yes or no', () =>
+    assertFails(addDoc(prCol('ps_author'), psReq({ mayShare: 'yes' }))));
+
+  await check('the Pastor CAN share an allowed request with the Elders', () =>
+    assertSucceeds(updateDoc(prDoc('ps_pastor', 'ps_ok'), shareWith('elders'))));
+  await check('the Pastor CAN share an allowed request with the leaders', () =>
+    assertSucceeds(updateDoc(prDoc('ps_pastor', 'ps_ok2'), shareWith('leaders'))));
+  await check('the Pastor CANNOT share a request its writer did not allow', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_no'), shareWith('elders'))));
+  await check('the Pastor CANNOT share a request written before the box existed', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_old'), shareWith('leaders'))));
+  await check('the Pastor CANNOT allow sharing on the writer\'s behalf', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_no'), { mayShare: true, ...shareWith('elders') })));
+  await check('it CANNOT be shared with anyone else', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_ok'), shareWith('everyone'))));
+  await check('the time of sharing CANNOT be made up', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_ok'), { sharedWith: 'leaders', sharedAt: ts('2020-01-01') })));
+  await check('the Pastor CANNOT reword a request while sharing it', () =>
+    assertFails(updateDoc(prDoc('ps_pastor', 'ps_ok'), { ...shareWith('leaders'), request: 'changed' })));
+  for (const who of ['ps_elder', 'ps_deacon', 'ps_sec', 'ps_fin', 'ps_admin', 'ps_member']) {
+    await check(who + ' CANNOT share a request', () =>
+      assertFails(updateDoc(prDoc(who, 'ps_ok'), shareWith('leaders'))));
+  }
+
+  await check('an Elder CAN read one shared with the Elders', () =>
+    assertSucceeds(getDoc(prDoc('ps_elder', 'ps_e'))));
+  for (const who of ['ps_elder', 'ps_deacon', 'ps_deaconess']) {
+    await check(who + ' CAN read one shared with the leaders', () =>
+      assertSucceeds(getDoc(prDoc(who, 'ps_l'))));
+  }
+  for (const who of ['ps_deacon', 'ps_deaconess']) {
+    await check(who + ' CANNOT read one shared with the Elders only', () =>
+      assertFails(getDoc(prDoc(who, 'ps_e'))));
+  }
+  for (const who of ['ps_member', 'ps_sec', 'ps_fin', 'ps_admin']) {
+    await check(who + ' CANNOT read a shared request', async () => {
+      await assertFails(getDoc(prDoc(who, 'ps_l')));
+      await assertFails(getDoc(prDoc(who, 'ps_e')));
+    });
+  }
+  await check('an Elder CANNOT read a request that is not shared', async () => {
+    await assertFails(getDoc(prDoc('ps_elder', 'ps_no')));
+    await assertFails(getDoc(prDoc('ps_elder', 'ps_old')));
+  });
+  await check('the app\'s list for an Elder works', () =>
+    assertSucceeds(getDocs(query(prCol('ps_elder'), where('sharedWith', 'in', ['elders', 'leaders'])))));
+  await check('the app\'s list for a Deacon works', () =>
+    assertSucceeds(getDocs(query(prCol('ps_deacon'), where('sharedWith', 'in', ['leaders'])))));
+  await check('a Deacon CANNOT list what is only for Elders', () =>
+    assertFails(getDocs(query(prCol('ps_deacon'), where('sharedWith', 'in', ['elders', 'leaders'])))));
+  await check('a member CANNOT list shared requests', () =>
+    assertFails(getDocs(query(prCol('ps_member'), where('sharedWith', 'in', ['leaders'])))));
+  await check('someone a request is shared with CANNOT change or delete it', async () => {
+    await assertFails(updateDoc(prDoc('ps_elder', 'ps_e'), { status: 'answered' }));
+    await assertFails(updateDoc(prDoc('ps_elder', 'ps_e'), { request: 'changed' }));
+    await assertFails(updateDoc(prDoc('ps_elder', 'ps_e'), { sharedWith: 'leaders' }));
+    await assertFails(deleteDoc(prDoc('ps_elder', 'ps_e')));
+  });
+  await check('the Pastor CAN still mark a shared request answered', () =>
+    assertSucceeds(updateDoc(prDoc('ps_pastor', 'ps_e'), { status: 'answered' })));
+
+  await check('the writer CANNOT share it themselves', () =>
+    assertFails(updateDoc(prDoc('ps_author', 'ps_ok'), { sharedWith: 'leaders', mayShare: true, sharedAt: serverTimestamp() })));
+  await check('the writer CANNOT widen who it is shared with', () =>
+    assertFails(updateDoc(prDoc('ps_author', 'ps_e'), { sharedWith: 'leaders' })));
+  await check('the writer CANNOT withdraw permission but leave it shared', () =>
+    assertFails(updateDoc(prDoc('ps_author', 'ps_l'), { mayShare: false })));
+  await check('the writer CAN correct the wording of a shared request', () =>
+    assertSucceeds(updateDoc(prDoc('ps_author', 'ps_l'), { request: 'Pray for my healing' })));
+  await check('the writer CAN allow sharing later on an older request', () =>
+    assertSucceeds(updateDoc(prDoc('ps_author', 'ps_old'), { mayShare: true })));
+  await check('the writer CAN withdraw permission, and sharing stops at once', async () => {
+    await assertSucceeds(updateDoc(prDoc('ps_author', 'ps_l'), { mayShare: false, sharedWith: deleteField(), sharedAt: deleteField() }));
+    await assertFails(getDoc(prDoc('ps_deacon', 'ps_l')));
+  });
+  await check('the Pastor CAN stop sharing, and the Elders lose access', async () => {
+    await assertSucceeds(updateDoc(prDoc('ps_pastor', 'ps_ok'), { sharedWith: deleteField(), sharedAt: deleteField() }));
+    await assertFails(getDoc(prDoc('ps_elder', 'ps_ok')));
+  });
+
   console.log('\n--- Members editing and deleting their own prayer requests ---');
   await seedUser('member3', 'member');
   const prayer = (uid) => ({ userId: uid, userName: uid, request: 'original', status: 'pending' });

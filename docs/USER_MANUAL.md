@@ -25,6 +25,7 @@ This manual explains how to use the church app. Start with
 13. [Leaders and ministry reports](#13-leaders-and-ministry-reports)
 14. [Phone notifications](#14-phone-notifications)
 15. [Sunday Service Report (Secretariat)](#15-sunday-service-report-secretariat)
+16. [Prayer requests: sharing so leaders can pray](#16-prayer-requests-sharing-so-leaders-can-pray)
 
 ---
 
@@ -674,3 +675,24 @@ The report includes collections, tithers' names and personal notices, so only th
 people can see it: **Secretariat and Admin** (fill in and correct; only the Admin can
 delete), and the **Pastor, Finance Officer and Financial Oversight** (read and print).
 Elders and other members cannot open it; an Elder signs on the Secretary's device.
+
+---
+
+## 16. Prayer requests: sharing so leaders can pray
+
+**Writing a request.** Only the Pastor (and you) can read it. If you want others to
+pray too, tick **The Pastor may share this so leaders can pray with me**. It is off
+unless you tick it. You can tick or untick it later (**three dots -> Edit**);
+unticking stops any sharing at once. Requests written before this tick-box existed
+cannot be shared unless their writer edits them and ticks it.
+
+**The Pastor.** Each request shows **May be shared** or **Not to be shared**. On a
+shareable one, tap the **three dots** and choose **Share with Elders only** or
+**Share with Leaders** (Elders, Deacons and Deaconesses), then confirm. The card
+shows who it is shared with. Choose the other group to change it, or **Stop
+sharing** to take it back.
+
+**Elders, Deacons and Deaconesses** see, in **Prayer**, the requests shared with
+them and whose they are, so they can pray. They cannot change, mark or delete them.
+Please treat them as confidential. Secretariat, Finance, Admin and ordinary members
+do not see shared requests.

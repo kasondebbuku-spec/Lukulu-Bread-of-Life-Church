@@ -16,14 +16,22 @@ class _FakePrayerRepository implements PrayerRepository {
   final edits = <List<Object?>>[];
   final statuses = <List<String>>[];
   final deleted = <String>[];
+  final shares = <List<Object?>>[];
+  final permissions = <bool?>[];
+
+  @override
+  Future<void> share(String id, PrayerShare? share) async =>
+      shares.add([id, share]);
 
   @override
   Future<void> add(PrayerRequest item) async => added.add(item);
 
   @override
   Future<void> updateDetails(String id,
-          {required String text, PrayerAudience? audience}) async =>
-      edits.add([id, text, audience]);
+      {required String text, PrayerAudience? audience, bool? mayShare}) async {
+    edits.add([id, text, audience]);
+    permissions.add(mayShare);
+  }
 
   @override
   Future<void> updateStatus(String id, String status) async =>
@@ -38,7 +46,9 @@ class _FakePrayerRepository implements PrayerRepository {
 
 PrayerRequest _request(String id, String owner,
         {String text = 'Pray for my family',
-        PrayerAudience audience = PrayerAudience.pastor}) =>
+        PrayerAudience audience = PrayerAudience.pastor,
+        bool mayShare = false,
+        PrayerShare? sharedWith}) =>
     PrayerRequest(
       id: id,
       userId: owner,
@@ -46,6 +56,8 @@ PrayerRequest _request(String id, String owner,
       request: text,
       status: 'pending',
       audience: audience,
+      mayShare: mayShare,
+      sharedWith: sharedWith,
     );
 
 void main() {
@@ -253,12 +265,12 @@ void main() {
     expect(repo.deleted.single, 'r1');
   });
 
-  testWidgets('a leader can mark or delete anyone\'s request but not reword it',
+  testWidgets('the Pastor can mark or delete anyone\'s request but not reword it',
       (tester) async {
     await pump(
       tester,
       requests: [_request('r2', 'someone-else')],
-      role: const UserAccess({UserRole.elder}),
+      role: const UserAccess({UserRole.pastor}),
     );
     await tester.tap(find.byTooltip('Options'));
     await tester.pumpAndSettle();
@@ -271,5 +283,163 @@ void main() {
       (tester) async {
     await pump(tester, requests: [_request('r3', 'someone-else')]);
     expect(find.byTooltip('Options'), findsNothing);
+  });
+
+  group('the Pastor sharing a request so leaders can pray', () {
+    const pastor = UserAccess({UserRole.pastor});
+
+    Future<void> menu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
+    }
+
+    test('only the Pastor may choose what is shared', () {
+      expect(UserRole.values.where((r) => UserAccess({r}).canSharePrayers).toList(),
+          [UserRole.pastor]);
+    });
+
+    test('Elders read both kinds; Deacons and Deaconesses only what is for leaders', () {
+      expect(const UserAccess({UserRole.elder}).readablePrayerShares,
+          {PrayerShare.elders, PrayerShare.leaders});
+      for (final r in [UserRole.deacon, UserRole.deaconess]) {
+        expect(UserAccess({r}).readablePrayerShares, {PrayerShare.leaders}, reason: r.name);
+      }
+      for (final r in [
+        UserRole.member,
+        UserRole.secretariat,
+        UserRole.finance,
+        UserRole.admin,
+        UserRole.hospitality,
+        UserRole.oversight,
+      ]) {
+        expect(UserAccess({r}).readablePrayerShares, isEmpty, reason: r.name);
+      }
+    });
+
+    testWidgets('a new request is not shareable unless its writer ticks the box', (tester) async {
+      await pump(tester, requests: const []);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('may-share'))).value, isFalse);
+      await tester.enterText(find.byType(TextField), 'Pray for my job');
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.mayShare, isFalse);
+      expect(repo.added.single.sharedWith, isNull);
+    });
+
+    testWidgets('ticking it allows the Pastor to share', (tester) async {
+      await pump(tester, requests: const []);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Pray for my job');
+      await tester.ensureVisible(find.byKey(const Key('may-share')));
+      await tester.tap(find.byKey(const Key('may-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.mayShare, isTrue);
+      expect(repo.added.single.sharedWith, isNull); // allowed, not yet shared
+    }, skip: prayerSharingChoiceEnabled);
+
+    testWidgets('the writer can take the permission back', (tester) async {
+      await pump(tester, requests: [_request('r1', 'u1', mayShare: true)]);
+      await menu(tester);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('may-share')));
+      await tester.tap(find.byKey(const Key('may-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(repo.permissions, [false]);
+    }, skip: prayerSharingChoiceEnabled);
+
+    testWidgets('the Pastor can share with the Elders only, after confirming', (tester) async {
+      await pump(tester,
+          requests: [_request('r1', 'someone', mayShare: true)], role: pastor);
+      expect(find.text('May be shared'), findsOneWidget);
+      await menu(tester);
+      await tester.tap(find.text('Share with Elders only'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('visible to the Elders'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.shares, isEmpty);
+
+      await menu(tester);
+      await tester.tap(find.text('Share with Elders only'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-share')));
+      await tester.pumpAndSettle();
+      expect(repo.shares.single, ['r1', PrayerShare.elders]);
+      expect(find.text('Shared with Elders only.'), findsOneWidget);
+    });
+
+    testWidgets('or with the leaders', (tester) async {
+      await pump(tester,
+          requests: [_request('r1', 'someone', mayShare: true)], role: pastor);
+      await menu(tester);
+      await tester.tap(find.text('Share with Leaders'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('the Elders, Deacons and Deaconesses'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('confirm-share')));
+      await tester.pumpAndSettle();
+      expect(repo.shares.single, ['r1', PrayerShare.leaders]);
+    });
+
+    testWidgets('a request its writer did not allow cannot be shared', (tester) async {
+      await pump(tester, requests: [_request('r1', 'someone')], role: pastor);
+      expect(find.text('Not to be shared'), findsOneWidget);
+      await menu(tester);
+      expect(find.textContaining('Share with'), findsNothing);
+      expect(find.text('Stop sharing'), findsNothing);
+    });
+
+    testWidgets('a shared one shows with whom, and can be changed or stopped', (tester) async {
+      await pump(tester,
+          requests: [
+            _request('r1', 'someone', mayShare: true, sharedWith: PrayerShare.elders)
+          ],
+          role: pastor);
+      expect(find.text('Shared: Elders only'), findsOneWidget);
+      await menu(tester);
+      expect(find.text('Share with Elders only'), findsNothing); // already is
+      expect(find.text('Share with Leaders'), findsOneWidget);
+      await tester.tap(find.text('Stop sharing'));
+      await tester.pumpAndSettle();
+      expect(repo.shares.single, ['r1', null]);
+      expect(find.textContaining('Sharing stopped'), findsOneWidget);
+    });
+
+    testWidgets('no one else can share, not even the Admin', (tester) async {
+      await pump(tester,
+          requests: [_request('r1', 'u1', mayShare: true)],
+          role: const UserAccess({UserRole.admin}));
+      await menu(tester);
+      expect(find.textContaining('Share with'), findsNothing);
+    });
+
+    testWidgets('an Elder can read what is shared, see whose it is, and change nothing', (tester) async {
+      await pump(tester,
+          requests: [
+            _request('r1', 'someone', mayShare: true, sharedWith: PrayerShare.elders)
+          ],
+          role: const UserAccess({UserRole.elder}));
+      expect(find.text('Pray for my family'), findsOneWidget);
+      expect(find.text('From: Owner someone'), findsOneWidget);
+      expect(find.text('Shared: Elders only'), findsOneWidget);
+      expect(find.byTooltip('Options'), findsNothing);
+    }, skip: prayerSharingChoiceEnabled);
+
+    testWidgets('a leader with nothing shared is told so', (tester) async {
+      await pump(tester, requests: const [], role: const UserAccess({UserRole.deacon}));
+      expect(find.textContaining('Nothing has been shared with you yet'), findsOneWidget);
+    }, skip: prayerSharingChoiceEnabled);
+
+    testWidgets('the writer is told when they have allowed sharing', (tester) async {
+      await pump(tester, requests: [_request('r1', 'u1', mayShare: true)]);
+      expect(find.text('You allow the Pastor to share this'), findsOneWidget);
+    });
   });
 }
