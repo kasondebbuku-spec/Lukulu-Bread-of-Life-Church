@@ -183,8 +183,9 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
                     _memberNameController.text = account?.name ?? '';
                   }),
                 ),
+                const SizedBox(height: 8),
                 const Text(
-                    'Choose the correct email address. Only that account can see this contribution in My Giving. Unlinked entries remain private to Finance.'),
+                    'Check the email or phone number to pick the right person. Only that account can see this contribution in My Giving. Unlinked entries remain private to Finance.'),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _memberNameController,

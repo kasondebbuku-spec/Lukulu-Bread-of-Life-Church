@@ -109,7 +109,7 @@ class _SignFormDialogState extends ConsumerState<_SignFormDialog> {
               const SizedBox(height: 8),
               const Text(
                   'Check the figures on the form before you sign. A saved signature cannot be signed over here.'),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               TextField(
                 key: const Key('signer-name'),
                 controller: _name,

@@ -767,6 +767,8 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                         'Someone not here yet? Save without them. They can sign later: open the saved form and tap Sign.',
                         style: TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
+                    // Room for the next box's label, which sits on its top edge.
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _preparedByController,
                       decoration: const InputDecoration(labelText: 'Prepared By'),
