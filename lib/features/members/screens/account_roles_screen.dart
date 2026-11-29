@@ -34,7 +34,11 @@ class RegisteredAccount {
 final registeredAccountsProvider =
     StreamProvider.autoDispose<List<RegisteredAccount>>((ref) {
   final access = ref.watch(userRoleProvider).value;
-  if (access == null || (!access.isAdmin && !access.canManageGiving)) {
+  // Those who keep giving records or the Members Directory need everyone.
+  if (access == null ||
+      (!access.isAdmin &&
+          !access.canManageGiving &&
+          !access.canManageMembers)) {
     return Stream.value([]);
   }
   return ref

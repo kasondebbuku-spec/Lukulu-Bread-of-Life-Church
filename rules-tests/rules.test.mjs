@@ -189,6 +189,22 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- Registered people in the Members Directory ---');
+  for (const who of ['secretariat1', 'hospitality1', 'pastor1']) {
+    await check(`${who} CAN list registered people`, () =>
+      assertSucceeds(getDocs(collection(ctxFor(who), 'users'))));
+  }
+  for (const who of ['member1', 'elder1', 'oversight1']) {
+    await check(`${who} CANNOT list registered people`, () =>
+      assertFails(getDocs(collection(ctxFor(who), 'users'))));
+  }
+  await check('secretariat CANNOT change another person\'s profile', () =>
+    assertFails(updateDoc(doc(ctxFor('secretariat1'), 'users/member1'), { name: 'Changed' })));
+  await check('hospitality CANNOT give another person a role', () =>
+    assertFails(updateDoc(doc(ctxFor('hospitality1'), 'users/member1'), { roles: ['elder'] })));
+  await check('secretariat CANNOT delete an account profile', () =>
+    assertFails(deleteDoc(doc(ctxFor('secretariat1'), 'users/member1'))));
+
   console.log('\n--- Attendance ---');
   await check('member CANNOT read attendance', () =>
     assertFails(getDocs(collection(ctxFor('member1'), 'attendance'))));

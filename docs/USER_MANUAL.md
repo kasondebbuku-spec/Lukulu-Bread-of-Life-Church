@@ -496,10 +496,27 @@ an itemised list. It lists only gifts recorded against your account, and says so
 
 ## 9. Members, attendance, events, announcements, prayer
 
-**Members** (Secretariat, Hospitality, Admin). The directory of the congregation.
-Tap **+** to add a member (full name, email, phone); use the **pencil** beside a
-name to edit and the **bin** to delete. Personal contact details are only visible
-to these roles.
+**Members** (Secretariat, Hospitality, Pastor, Admin). The directory of the
+congregation. **Leaders are members too**, so it lists everyone:
+
+- **Everyone registered in the app** appears on their own, marked **Uses the
+  app**. Leaders have their church roles and ministry positions beside their name,
+  once the Admin has approved them. They change their own name and number in **My
+  profile**; roles are set in **Account Roles**.
+- **People who are not on the app** are added by hand: tap **+** (full name; phone
+  and email if they have them). Use the **pencil** to edit and the **bin** to
+  delete.
+- Someone both added by hand and registered is shown **once**, when the **name is
+  the same and so is the email or phone number**. With only the name in common,
+  both are shown with a note: add their phone or email to the typed entry to join
+  them. People who share a family phone stay separate. Removing the typed entry of
+  a registered person does not remove their account.
+- The top of the list says how many members there are, **including** how many are
+  leaders. Use **Everyone**, **Leaders** or **Added by hand**, or **search** by
+  name, phone, email or role.
+
+Personal contact details are only visible to these roles. (The **Leaders** page,
+which everyone can open, is separate and shows leaders only.)
 
 **Attendance** (Elders, Deacons, Deaconesses, Pastor, Secretariat, Admin). Tap **+**
 for **Add Attendance Record**: enter **Men**, **Women**, **Children** and **New

@@ -104,7 +104,10 @@ service cloud.firestore {
 
     // Self-service profile edits cannot add or change permissions.
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || canManageGiving());
+      // Those who keep the Members Directory read profiles too, because everyone
+      // registered is listed in it. Reading only: changing them stays as below.
+      allow read: if isSignedIn()
+        && (request.auth.uid == uid || canManageGiving() || canManageMembers());
       allow create: if isSignedIn() && request.auth.uid == uid
         && request.resource.data.role == 'member'
         && request.resource.data.email == request.auth.token.email

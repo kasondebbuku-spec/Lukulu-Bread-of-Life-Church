@@ -17,6 +17,7 @@ import '../attendance/screens/attendance_screen.dart';
 import '../events/screens/events_screen.dart';
 import '../giving/screens/giving_screen.dart';
 import '../giving/screens/income_forms_list_screen.dart';
+import '../members/member_directory.dart';
 import '../members/screens/members_screen.dart';
 import '../prayer/screens/prayer_screen.dart';
 import 'widgets/daily_verse_card.dart';
@@ -198,11 +199,13 @@ class DashboardScreen extends ConsumerWidget {
     }
 
     if (role.canManageMembers) {
-      final members = ref.watch(membersProvider);
+      final directory = ref.watch(memberDirectoryProvider);
       cards.add(_DashboardCard(
         title: 'Members Directory',
-        subtitle: 'Manage branch database',
-        count: members.maybeWhen(data: (m) => '${m.length}', orElse: () => '…'),
+        subtitle: 'Everyone, leaders included',
+        count: directory.maybeWhen(
+            data: (d) => d.loadingAccounts ? '…' : '${d.entries.length}',
+            orElse: () => '…'),
         icon: Icons.people,
         accentColor: AppColors.primary,
         onTap: () => openScreen(const MembersScreen()),
