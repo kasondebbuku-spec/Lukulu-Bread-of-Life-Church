@@ -21,6 +21,7 @@ dependencies:
   archive: ^4.0.0               # opens .xlsx files (a zip of XML) for the income sheet import
   xml: ^6.5.0
   firebase_messaging: ^15.2.10
+  http: ^1.6.0                  # asks the alerts server to notify phones
 
 dev_dependencies:
   flutter_test:

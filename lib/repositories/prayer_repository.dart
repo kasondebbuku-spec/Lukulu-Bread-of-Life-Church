@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
+import '../core/push/alert_sender.dart';
 import '../core/repositories/firestore_repository.dart';
 import '../models/prayer_request.dart';
 
 class PrayerRepository extends FirestoreRepository<PrayerRequest> {
-  PrayerRepository(FirebaseFirestore firestore)
+  PrayerRepository(FirebaseFirestore firestore, {this.alerts})
       : super(firestore, FirestoreCollections.prayerRequests);
+
+  final AlertSender? alerts;
 
   /// Everything this person may read: their own requests, any their role reads
   /// ([audiences], empty for an ordinary member) and any the Pastor shared with
@@ -99,9 +102,12 @@ class PrayerRepository extends FirestoreRepository<PrayerRequest> {
       });
 
   /// The Pastor sharing a request ([share]), or stopping ([share] null).
-  Future<void> share(String id, PrayerShare? share) => col.doc(id).update({
-        'sharedWith': share?.value ?? FieldValue.delete(),
-        'sharedAt':
-            share == null ? FieldValue.delete() : FieldValue.serverTimestamp(),
-      });
+  Future<void> share(String id, PrayerShare? share) async {
+    await col.doc(id).update({
+      'sharedWith': share?.value ?? FieldValue.delete(),
+      'sharedAt':
+          share == null ? FieldValue.delete() : FieldValue.serverTimestamp(),
+    });
+    if (share != null) alerts?.send(AlertType.prayerShared, id);
+  }
 }

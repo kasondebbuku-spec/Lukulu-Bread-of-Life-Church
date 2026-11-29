@@ -2,18 +2,22 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
+import '../core/push/alert_sender.dart';
 import '../core/providers/user_role_provider.dart';
 import '../models/ministry_position.dart';
 import '../models/phone_login.dart';
 import '../models/role_request.dart';
 
 class AuthService {
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
+  AuthService(
+      {FirebaseAuth? auth, FirebaseFirestore? firestore, AlertSender? alerts})
+      : _alerts = alerts,
+        _auth = auth ?? FirebaseAuth.instance,
         _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+  final AlertSender? _alerts;
 
   User? get currentUser => _auth.currentUser;
 
@@ -58,6 +62,10 @@ class AuthService {
         'createdAt': FieldValue.serverTimestamp(),
       });
       await user.updateDisplayName(name);
+      if (requestableRoles.any(requestedRoles.contains) ||
+          requestedPosition != null) {
+        _alerts?.send(AlertType.approvalRequested, user.uid);
+      }
     }
     return user;
   }

@@ -1,13 +1,22 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
+import '../core/push/alert_sender.dart';
 import '../core/providers/user_role_provider.dart';
 import '../core/repositories/firestore_repository.dart';
 import '../models/announcement.dart';
 
 class AnnouncementsRepository extends FirestoreRepository<Announcement> {
-  AnnouncementsRepository(FirebaseFirestore firestore)
+  AnnouncementsRepository(FirebaseFirestore firestore, {this.alerts})
       : super(firestore, FirestoreCollections.announcements);
+
+  final AlertSender? alerts;
+
+  @override
+  Future<void> add(Announcement item) async {
+    final id = await addAndGetId(item);
+    alerts?.send(AlertType.announcement, id);
+  }
 
   /// Leaders (admin/secretariat/pastor) see everything; everyone else only
   /// sees 'all' audience posts — enforced server-side, not just cosmetically.

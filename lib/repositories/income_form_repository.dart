@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
+import '../core/push/alert_sender.dart';
 import '../core/repositories/firestore_repository.dart';
 import '../core/utils/currency_format.dart';
 import '../core/utils/date_format.dart';
@@ -13,10 +14,11 @@ import '../models/giving_record.dart';
 import '../models/sunday_income_form.dart';
 
 class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
-  IncomeFormRepository(this._firestore)
+  IncomeFormRepository(this._firestore, {this.alerts})
       : super(_firestore, FirestoreCollections.incomeForms);
 
   final FirebaseFirestore _firestore;
+  final AlertSender? alerts;
 
   @override
   SundayIncomeForm fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
@@ -129,6 +131,7 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
       actor: actor,
     );
     await batch.commit();
+    alerts?.send(AlertType.incomeForm, formRef.id);
     return formRef.id;
   }
 

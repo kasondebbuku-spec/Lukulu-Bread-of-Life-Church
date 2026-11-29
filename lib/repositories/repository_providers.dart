@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers/firebase_providers.dart';
+import '../core/providers/push_providers.dart';
 import '../core/providers/user_role_provider.dart';
 import '../models/announcement.dart';
 import '../models/audit_entry.dart';
@@ -78,7 +79,8 @@ final weekSummaryProvider =
 
 // Sunday Income Forms
 final incomeFormRepositoryProvider = Provider<IncomeFormRepository>(
-  (ref) => IncomeFormRepository(ref.watch(firestoreProvider)),
+  (ref) => IncomeFormRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 final incomeFormsProvider = StreamProvider<List<SundayIncomeForm>>(
   (ref) => ref.watch(incomeFormRepositoryProvider).watchAll(),
@@ -94,7 +96,8 @@ final attendanceRecordsProvider = StreamProvider<List<AttendanceRecord>>(
 
 // Events
 final eventsRepositoryProvider = Provider<EventsRepository>(
-  (ref) => EventsRepository(ref.watch(firestoreProvider)),
+  (ref) => EventsRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 final eventsProvider = StreamProvider<List<ChurchEvent>>(
   (ref) => ref.watch(eventsRepositoryProvider).watchAll(),
@@ -119,7 +122,8 @@ final upcomingEventsProvider = Provider<AsyncValue<List<ChurchEvent>>>((ref) {
 
 // Announcements
 final announcementsRepositoryProvider = Provider<AnnouncementsRepository>(
-  (ref) => AnnouncementsRepository(ref.watch(firestoreProvider)),
+  (ref) => AnnouncementsRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 final announcementsProvider = StreamProvider<List<Announcement>>((ref) {
   final role = ref.watch(userRoleProvider).value ?? UserAccess.member;
@@ -128,7 +132,8 @@ final announcementsProvider = StreamProvider<List<Announcement>>((ref) {
 
 // Prayer
 final prayerRepositoryProvider = Provider<PrayerRepository>(
-  (ref) => PrayerRepository(ref.watch(firestoreProvider)),
+  (ref) => PrayerRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 final prayerRequestsProvider = StreamProvider<List<PrayerRequest>>((ref) {
   final role = ref.watch(userRoleProvider).value ?? UserAccess.member;

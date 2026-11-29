@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/push_service.dart';
+import '../push/alert_sender.dart';
 import '../push/firebase_push_gateway.dart';
 import '../push/push_config.dart';
 import 'firebase_providers.dart';
@@ -8,7 +9,15 @@ import 'firebase_providers.dart';
 final pushServiceProvider = Provider<PushService>((ref) => PushService(
       gateway: FirebasePushGateway(),
       firestore: ref.watch(firestoreProvider),
-      vapidKey: pushVapidKey,
+      // Nobody is offered alerts until there is also a server to send them.
+      vapidKey: alertServerUrl.isEmpty ? '' : pushVapidKey,
+    ));
+
+/// Tells the alerts server what was just saved.
+final alertSenderProvider = Provider<AlertSender>((ref) => AlertSender(
+      serverUrl: alertServerUrl,
+      idToken: () async =>
+          ref.read(firebaseAuthProvider).currentUser?.getIdToken(),
     ));
 
 /// Signs out, first taking this device off the notification list so the next

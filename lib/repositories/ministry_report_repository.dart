@@ -1,12 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
+import '../core/push/alert_sender.dart';
 import '../core/repositories/firestore_repository.dart';
 import '../models/ministry_report.dart';
 
 class MinistryReportRepository extends FirestoreRepository<MinistryReport> {
-  MinistryReportRepository(FirebaseFirestore firestore)
+  MinistryReportRepository(FirebaseFirestore firestore, {this.alerts})
       : super(firestore, FirestoreCollections.ministryReports);
+
+  final AlertSender? alerts;
+
+  @override
+  Future<void> add(MinistryReport item) async {
+    final id = await addAndGetId(item);
+    alerts?.send(AlertType.newReport, id);
+  }
 
   @override
   MinistryReport fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
@@ -46,11 +55,13 @@ class MinistryReportRepository extends FirestoreRepository<MinistryReport> {
 
   /// The Pastor (or Admin) marking a report as read, with an optional reply.
   Future<void> markReviewed(String id,
-          {required String note, required String reviewer}) =>
-      col.doc(id).update({
-        'status': ReportStatus.reviewed.name,
-        'pastorNote': note,
-        'reviewedBy': reviewer,
-        'reviewedAt': FieldValue.serverTimestamp(),
-      });
+      {required String note, required String reviewer}) async {
+    await col.doc(id).update({
+      'status': ReportStatus.reviewed.name,
+      'pastorNote': note,
+      'reviewedBy': reviewer,
+      'reviewedAt': FieldValue.serverTimestamp(),
+    });
+    alerts?.send(AlertType.reportReviewed, id);
+  }
 }

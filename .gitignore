@@ -56,3 +56,12 @@ firestore-debug.log
 
 # Firebase CLI local cache
 .firebase/
+
+# Firebase private keys. The alerts server's key lives only in its host's
+# settings: it must never be committed (this repository is public).
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+.env
+.env.*
+.vercel/

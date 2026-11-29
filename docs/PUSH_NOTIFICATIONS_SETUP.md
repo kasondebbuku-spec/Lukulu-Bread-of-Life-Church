@@ -1,9 +1,12 @@
-# Phone notifications: what is built and what is left to switch on
+# Phone notifications: how to switch them on (no billing)
 
 The app can send **real phone notifications**: a message that appears on a locked
-phone, even when the app is closed. The code for this is finished and tested, but
-it does nothing until the three steps below are done. Until then the app hides the
-"Get alerts on this phone" card, so it is safe to publish the app first.
+phone, even when the app is closed. Firebase's messaging itself is free. What
+sends the messages is a small server in the `alerts-server` folder, hosted free
+on **Vercel**, so the Firebase project can stay on the no-cost (Spark) plan.
+
+Until the steps below are done the app hides the "Get alerts on this phone" card,
+so it is safe to publish the app first.
 
 ## What people get
 
@@ -18,6 +21,67 @@ it does nothing until the three steps below are done. Until then the app hides t
 
 The person who caused a change is not told about their own change.
 
+## Before you start
+
+* **Vercel's free (Hobby) plan is for "personal or non-commercial use" only**
+  (Section 4 of its Terms, as read on 29 November 2026). The terms read then did
+  not mention churches. This app sells nothing, but read the section yourself and
+  be satisfied before using it. Limits can change.
+* If Vercel asks for a card for the free plan, stop there.
+
+## Steps
+
+The app (with the `alerts-server` folder) must be on GitHub first.
+
+### 1. Make the Vercel project
+1. Go to <https://vercel.com>, sign up for **Hobby** and choose **Continue with
+   GitHub**.
+2. **Add New -> Project**. When GitHub asks what Vercel may see, choose **Only
+   select repositories** and pick only the church app's repository.
+3. Import it. Set **Root Directory** to `alerts-server` and **Framework Preset**
+   to **Other**, then **Deploy**.
+4. Note the address it gives you, like `https://something.vercel.app` (the one
+   for *Production*, under **Domains**).
+
+### 2. Make a key that can do only what the server needs
+The key is a password for the server. Give it as little power as possible.
+
+1. Open <https://console.cloud.google.com/iam-admin/serviceaccounts> and choose
+   the project **kasonde-bbuku**.
+2. **Create service account**. Name it `alerts-sender`.
+3. Give it exactly these two roles, then **Done**:
+   * **Cloud Datastore User** (reads the records and notes what was sent)
+   * **Firebase Cloud Messaging API Admin** (sends the alerts)
+4. Click the new account -> **Keys -> Add key -> Create new key -> JSON**. A file
+   downloads.
+
+> **This file is secret.** It can read and change the church's database. Never put
+> it in a chat, an email, WhatsApp or GitHub (the repository is public). Do not
+> use the more powerful "Generate new private key" button in Firebase's settings.
+
+### 3. Give the key to Vercel, and only to Vercel
+1. In Vercel, open the project -> **Settings -> Environment Variables**.
+2. **Name:** `FIREBASE_SERVICE_ACCOUNT`. **Value:** open the downloaded file in
+   Notepad, select all, copy, and paste it here.
+3. Choose **Production** only, turn on **Sensitive** if offered, and **Save**.
+4. Delete the downloaded file, and empty the Recycle Bin.
+5. **Deployments -> ... on the newest one -> Redeploy**, so it picks up the key.
+6. Open `https://YOUR-ADDRESS.vercel.app/api/notify` in a browser. It must say
+   `{"ok":true,"configured":true}`. If it says `false`, the value was not the
+   whole file, or is a key for another project.
+
+### 4. Create the Web Push key
+Firebase console -> Project settings -> **Cloud Messaging** -> **Web Push
+certificates** -> **Generate key pair**. Copy the long **public** key (it usually
+starts with `B`). Not the private one.
+
+### 5. Switch the app on
+Send Claude the **Vercel address** and the **public Web Push key** (both are safe
+to share). They go in `lib/core/push/push_config.dart`:
+`pushVapidKey = '...'` and `alertServerUrl = 'https://YOUR-ADDRESS.vercel.app'`
+(no slash at the end). Then the app is published again.
+
+### 6. Turn alerts on, and test with two phones
 Each person turns alerts on **per phone or browser**: **Notifications (the bell) ->
 Turn on alerts**, then **Allow** in the browser's prompt. Signing out turns alerts
 off for that phone, so the next person to use it does not get your alerts.
@@ -26,31 +90,41 @@ On an **iPhone**, alerts work only when the app has been added to the Home Scree
 (Share -> Add to Home Screen) and opened from there. Android Chrome works in the
 browser or when installed.
 
-## Three things only you can do
+Test with two people, because nobody is told about their own change: one posts an
+announcement, and the other's phone should show it with the app closed.
 
-1. **Upgrade the Firebase project to the Blaze (pay as you go) plan.** Sending needs
-   a small server program (Cloud Functions), which Firebase only runs on Blaze. It
-   asks for a card. At the size of a church the usage stays inside the free monthly
-   allowance, but set a **budget alert** (Google Cloud console -> Billing -> Budgets)
-   so you are told if that ever changes.
-2. **Create the Web Push key.** Firebase console -> Project settings -> **Cloud
-   Messaging** -> **Web Push certificates** -> **Generate key pair**. Copy the key
-   (a long text starting with `B`) and paste it between the quotes in
-   `lib/core/push/push_config.dart` (`const pushVapidKey = '...';`). It is a public
-   key, safe to keep in the code.
-3. **Tell Claude to deploy.** The order is: Firestore rules, then the functions
-   (`firebase deploy --only functions`), then the app (hosting).
+## If something goes wrong
+
+* **If the key may have leaked:** Google Cloud console -> Service accounts ->
+  `alerts-sender` -> **Keys** -> delete it, make a new one, and put that in Vercel.
+* **No alerts arrive:** check the address in step 3.6, then look at the project's
+  **Logs** in Vercel. Each request writes one line saying how many were sent.
+
+## Limits of this way of doing it
+
+* The app asks the server to send **after** it has saved. If the phone loses its
+  connection or is closed in that moment, that one alert is missed. The news is
+  still in the app and in the bell.
+* An alert can only be asked for within 15 minutes of the thing happening, and is
+  sent once. A person's role requests alert the Admin at most once an hour.
+* Vercel publishes the server again whenever `main` changes on GitHub, so anyone
+  who can change `main` can change the program that uses the key. Keep the GitHub
+  account safe (two-step sign-in).
+* Not included yet: pledge due-date reminders on the phone (they still appear on
+  Home and in the bell), and choosing which kinds of alert you want.
 
 ## How it works (for whoever maintains it)
 
 * `web/firebase-messaging-sw.js` is the background worker that shows notifications.
 * A phone that turned alerts on is listed in `push_tokens/{address}` with the
   person's id. People can only add, move and remove their own entries (see
-  `firestore.rules`).
-* `functions/index.js` has one trigger per event above. The choice of people is in
-  `functions/lib/recipients.js`, the wording in `functions/lib/messages.js` and the
-  sending in `functions/lib/send.js`. Run the checks with `cd functions && node --test`.
-* Notifications that fail never break the change that caused them, and phones that no
-  longer exist are removed from the list automatically.
-* Not included yet: pledge due-date reminders on the phone (they still appear on Home
-  and in the bell), and choosing which kinds of alert you want.
+  `firestore.rules`). Phones that no longer exist are removed automatically.
+* After saving, the app sends only `{type, id}` and the person's sign-in token to
+  `/api/notify` (`lib/core/push/alert_sender.dart`).
+* The server checks the sign-in, reads that record, and checks that this person
+  may announce it and that it is recent (`alerts-server/lib/events.js`). It chooses
+  the people (`recipients.js`) and the words (`messages.js`) from the database, so
+  the app cannot send its own text or choose who gets it. `push_sent/{name}`
+  records what has gone; the app has no access to it.
+* Checks: `cd alerts-server && npm test`. To try it with the real app against the
+  Firebase emulators, see the top of `alerts-server/emulator/local-server.js`.

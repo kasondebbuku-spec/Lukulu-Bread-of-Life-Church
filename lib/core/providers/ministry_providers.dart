@@ -7,10 +7,12 @@ import '../../services/leader_directory_service.dart';
 import '../../services/position_service.dart';
 import '../constants/firestore_collections.dart';
 import 'firebase_providers.dart';
+import 'push_providers.dart';
 import 'user_role_provider.dart';
 
 final ministryReportRepositoryProvider = Provider<MinistryReportRepository>(
-  (ref) => MinistryReportRepository(ref.watch(firestoreProvider)),
+  (ref) => MinistryReportRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 
 /// Reports the signed-in leader has sent.
@@ -61,7 +63,8 @@ final leaderContactsProvider =
 });
 
 final positionServiceProvider = Provider<PositionService>(
-  (ref) => PositionService(ref.watch(firestoreProvider)),
+  (ref) => PositionService(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 
 /// The position the signed-in person has asked for and an Admin has not yet

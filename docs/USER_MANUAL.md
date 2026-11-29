@@ -677,7 +677,8 @@ phone**, even when the app is closed.
 
 You are told about: new events and announcements; and, depending on your role, a
 ministry report to review (Pastor, Admin), your report being reviewed (leaders), a role or
-position waiting for approval (Admin), and a Sunday income form being saved (Finance,
+position waiting for approval (Admin), a prayer request the Pastor has shared with you
+(Elders, Deacons, Deaconesses), and a Sunday income form being saved (Finance,
 Financial Oversight, Pastor, Admin). Notifications about money say who and when, never an amount,
 because they can show on a locked screen.
 
@@ -686,6 +687,8 @@ because they can show on a locked screen.
   settings, then come back and turn them on.
 * **iPhone:** add the app to your Home Screen first (**Share -> Add to Home Screen**) and
   open it from there; otherwise iPhones cannot receive them.
+* An alert can be missed if the phone of the person posting loses its connection
+  just as they save. The news is still in the app and in the bell.
 * This feature is switched on by the church's administrator (see
   `docs/PUSH_NOTIFICATIONS_SETUP.md`). Until then the card does not appear.
 

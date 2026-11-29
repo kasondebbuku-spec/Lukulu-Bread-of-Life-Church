@@ -189,6 +189,17 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- The alerts server\'s list of alerts already sent ---');
+  await seedDoc('push_sent/event_e1', { by: 'admin1' });
+  for (const who of ['admin1', 'pastor1', 'member1']) {
+    await check(`${who} CANNOT read what has been sent`, () =>
+      assertFails(getDoc(doc(ctxFor(who), 'push_sent/event_e1'))));
+    await check(`${who} CANNOT mark an alert as already sent`, () =>
+      assertFails(setDoc(doc(ctxFor(who), `push_sent/blocked_${who}`), { by: who })));
+    await check(`${who} CANNOT remove a mark so an alert goes again`, () =>
+      assertFails(deleteDoc(doc(ctxFor(who), 'push_sent/event_e1'))));
+  }
+
   console.log('\n--- Registered people in the Members Directory ---');
   for (const who of ['secretariat1', 'hospitality1', 'pastor1']) {
     await check(`${who} CAN list registered people`, () =>
