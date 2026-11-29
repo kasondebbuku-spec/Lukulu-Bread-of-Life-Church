@@ -137,9 +137,8 @@ void main() {
       await tester.tap(find.text('Save Form'));
       await tester.pumpAndSettle();
       // Prepared By is pre-filled with the signed-in name, so it is not missing.
-      expect(
-          find.text(
-              'Not saved yet. Please fill in: Men, Women, Children, Checked By, Collected By.'),
+      // Checked By and Collected By can sign later, so they are not asked for.
+      expect(find.text('Not saved yet. Please fill in: Men, Women, Children.'),
           findsOneWidget);
     });
 

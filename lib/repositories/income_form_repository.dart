@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/constants/firestore_collections.dart';
@@ -162,6 +165,47 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
       actor: actor,
     );
     await batch.commit();
+  }
+
+  /// Adds one person's signature to a form that was saved without it. Only that
+  /// signature and name are written, and a signature already on the form is
+  /// never replaced. Needs a connection, so two people cannot sign over each
+  /// other.
+  Future<void> sign(
+    SundayIncomeForm form,
+    SignOffRole role, {
+    required String name,
+    required Uint8List signature,
+    required AuditActor actor,
+  }) async {
+    final formRef = col.doc(form.id);
+    final signatureField = '${role.field}Signature';
+    await _firestore.runTransaction((transaction) async {
+      final current = await transaction.get(formRef);
+      if (!current.exists) {
+        throw StateError('This form has been deleted.');
+      }
+      final saved = current.data()?[signatureField];
+      if (saved is String && saved.isNotEmpty) {
+        throw StateError('${role.label} has already been signed.');
+      }
+      transaction.update(formRef, {
+        role.field: name,
+        signatureField: base64Encode(signature),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(
+        _auditLog.doc(),
+        AuditEntry.newEntry(
+          action: AuditAction.update,
+          entity: 'income_form',
+          entityId: form.id,
+          summary: _summary(form),
+          detail: '${role.label} signed: $name',
+          actor: actor,
+        ),
+      );
+    });
   }
 
   /// Deletes the form together with the giving and attendance records it created.

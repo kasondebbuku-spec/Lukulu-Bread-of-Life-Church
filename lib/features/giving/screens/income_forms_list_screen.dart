@@ -63,10 +63,20 @@ class IncomeFormsListScreen extends ConsumerWidget {
                   leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
                   title: Text('${formatDate(form.date)} — ${form.service.label}'),
                   isThreeLine: true,
-                  subtitle: Text(
-                      'Grand Total: ${formatZmw(form.grandTotal(valuesByKey))}\n'
-                      'Net Amount: ${formatZmw(form.netAmount(valuesByKey))}\n'
-                      '${_enteredLines(form)}'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          'Grand Total: ${formatZmw(form.grandTotal(valuesByKey))}\n'
+                          'Net Amount: ${formatZmw(form.netAmount(valuesByKey))}\n'
+                          '${_enteredLines(form)}'),
+                      if (form.canEdit && form.awaitingSignature.isNotEmpty)
+                        Text(
+                          'Not yet signed: ${form.awaitingSignature.map((r) => r.label).join(', ')}',
+                          style: const TextStyle(color: AppColors.goldInk),
+                        ),
+                    ],
+                  ),
                   trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
                   onTap: () => Navigator.push(
                     context,

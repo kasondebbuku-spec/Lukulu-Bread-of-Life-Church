@@ -400,9 +400,13 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
         if (int.tryParse(_womenController.text.trim()) == null) 'Women',
         if (int.tryParse(_childrenController.text.trim()) == null) 'Children',
         if (_preparedByController.text.trim().isEmpty) 'Prepared By',
-        if (_checkedByController.text.trim().isEmpty) 'Checked By',
-        if (_collectedByController.text.trim().isEmpty) 'Collected By',
+        // The other two can sign later, but a drawn signature needs its name.
+        if (_unnamed(_checkedByController, _checkedSignature)) 'Checked By',
+        if (_unnamed(_collectedByController, _collectedSignature)) 'Collected By',
       ];
+
+  static bool _unnamed(TextEditingController name, SignatureController drawn) =>
+      name.text.trim().isEmpty && drawn.isNotEmpty;
 
   /// Takes the person to the first section that needs filling in.
   void _scrollToProblem(List<String> missing) {
@@ -750,6 +754,10 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                   children: [
                     Text('Sign-off', style: Theme.of(context).textTheme.titleMedium),
                     const Divider(),
+                    const Text(
+                        'Someone not here yet? Save without them. They can sign later: open the saved form and tap Sign.',
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary)),
                     TextFormField(
                       controller: _preparedByController,
                       decoration: const InputDecoration(labelText: 'Prepared By'),
@@ -763,9 +771,12 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                     ),
                     TextFormField(
                       controller: _checkedByController,
-                      decoration: const InputDecoration(labelText: 'Checked By'),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      decoration: const InputDecoration(
+                          labelText: 'Checked By', helperText: 'Can sign later'),
+                      validator: (_) =>
+                          _unnamed(_checkedByController, _checkedSignature)
+                              ? 'Type the name of the person signing'
+                              : null,
                     ),
                     SignaturePadField(
                       label: _signatureLabel('Checked By', widget.initialForm?.checkedBySignature),
@@ -774,9 +785,12 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                     ),
                     TextFormField(
                       controller: _collectedByController,
-                      decoration: const InputDecoration(labelText: 'Collected By'),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      decoration: const InputDecoration(
+                          labelText: 'Collected By', helperText: 'Can sign later'),
+                      validator: (_) =>
+                          _unnamed(_collectedByController, _collectedSignature)
+                              ? 'Type the name of the person signing'
+                              : null,
                     ),
                     SignaturePadField(
                       label: _signatureLabel('Collected By', widget.initialForm?.collectedBySignature),

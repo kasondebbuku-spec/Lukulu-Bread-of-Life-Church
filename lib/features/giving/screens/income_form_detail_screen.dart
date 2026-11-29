@@ -16,18 +16,22 @@ import '../zmw_denominations.dart';
 import '../../../core/utils/currency_format.dart';
 import '../giving_theme.dart';
 import '../widgets/overall_income_card.dart';
+import '../widgets/sign_form_dialog.dart';
 import 'sunday_income_form_screen.dart';
 
 class IncomeFormDetailScreen extends ConsumerWidget {
-  const IncomeFormDetailScreen({super.key, required this.form});
+  const IncomeFormDetailScreen({super.key, required SundayIncomeForm form})
+      : _opened = form;
 
-  final SundayIncomeForm form;
+  /// The form as it was when this screen was opened.
+  final SundayIncomeForm _opened;
 
   Map<String, double> get _valuesByKey => {
         for (final d in zmwDenominations) d.key: d.value,
       };
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, SundayIncomeForm form) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -65,6 +69,13 @@ class IncomeFormDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The saved copy as it is now, so a signature shows as soon as it is added.
+    final form = ref
+            .watch(incomeFormsProvider)
+            .valueOrNull
+            ?.where((f) => f.id == _opened.id)
+            .firstOrNull ??
+        _opened;
     final valuesByKey = _valuesByKey;
     final access = ref.watch(userRoleProvider);
     // The Pastor can enter and correct a form but not delete one.
@@ -96,7 +107,7 @@ class IncomeFormDetailScreen extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: 'Delete',
-                onPressed: () => _confirmDelete(context, ref),
+                onPressed: () => _confirmDelete(context, ref, form),
               ),
           ],
           IconButton(
@@ -245,9 +256,24 @@ class IncomeFormDetailScreen extends ConsumerWidget {
                 children: [
                   Text('Sign-off', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  _SignedLine('Prepared By', form.preparedBy, form.preparedBySignature),
-                  _SignedLine('Checked By', form.checkedBy, form.checkedBySignature),
-                  _SignedLine('Collected By', form.collectedBy, form.collectedBySignature),
+                  if (form.awaitingSignature.isNotEmpty && canManage && form.canEdit)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                          'Whoever has not signed can tap Sign on this device, or '
+                          'another Finance Officer, Admin or Pastor can open the form for them.',
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                    ),
+                  for (final role in SignOffRole.values)
+                    _SignedLine(
+                      role,
+                      form.signerName(role),
+                      form.signatureFor(role),
+                      onSign: canManage && form.canEdit
+                          ? () => showSignFormDialog(context, form, role)
+                          : null,
+                    ),
                 ],
               ),
             ),
@@ -307,11 +333,14 @@ class _Row extends StatelessWidget {
 }
 
 class _SignedLine extends StatelessWidget {
-  const _SignedLine(this.role, this.name, this.signature);
+  const _SignedLine(this.role, this.name, this.signature, {this.onSign});
 
-  final String role;
+  final SignOffRole role;
   final String name;
   final Uint8List? signature;
+
+  /// Null for someone who may only look.
+  final VoidCallback? onSign;
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +349,26 @@ class _SignedLine extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$role: $name'),
+          Text('${role.label}: ${name.isEmpty ? '(not named yet)' : name}'),
+          if (signature == null)
+            Row(
+              children: [
+                const Icon(Icons.hourglass_empty,
+                    size: 16, color: AppColors.goldInk),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text('Not yet signed',
+                      style: TextStyle(color: AppColors.goldInk)),
+                ),
+                if (onSign != null)
+                  OutlinedButton.icon(
+                    key: Key('sign-${role.field}'),
+                    onPressed: onSign,
+                    icon: const Icon(Icons.draw_outlined, size: 18),
+                    label: const Text('Sign'),
+                  ),
+              ],
+            ),
           if (signature != null)
             Container(
               height: 70,

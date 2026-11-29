@@ -24,6 +24,19 @@ extension ServiceTypeX on ServiceType {
   String get label => this == ServiceType.morning ? 'Morning' : 'Evening';
 }
 
+/// The three people who sign a Sunday Income Form. [field] is the name of the
+/// saved value; the drawn signature is saved as `<field>Signature`.
+enum SignOffRole {
+  preparedBy('preparedBy', 'Prepared By'),
+  checkedBy('checkedBy', 'Checked By'),
+  collectedBy('collectedBy', 'Collected By');
+
+  const SignOffRole(this.field, this.label);
+
+  final String field;
+  final String label;
+}
+
 /// One category's denomination count. Amount is derived from the
 /// breakdown, never stored redundantly — so the two numbers can never
 /// disagree, matching how the paper form's own cells are formulas.
@@ -115,6 +128,22 @@ class SundayIncomeForm {
   final DateTime? createdAt;
 
   bool get canEdit => recordsKeyedById;
+
+  String signerName(SignOffRole role) => switch (role) {
+        SignOffRole.preparedBy => preparedBy,
+        SignOffRole.checkedBy => checkedBy,
+        SignOffRole.collectedBy => collectedBy,
+      };
+
+  Uint8List? signatureFor(SignOffRole role) => switch (role) {
+        SignOffRole.preparedBy => preparedBySignature,
+        SignOffRole.checkedBy => checkedBySignature,
+        SignOffRole.collectedBy => collectedBySignature,
+      };
+
+  /// Who has no drawn signature on the form yet, in the order they appear.
+  List<SignOffRole> get awaitingSignature =>
+      [for (final r in SignOffRole.values) if (signatureFor(r) == null) r];
 
   int get attendanceTotal => men + women + children;
 
