@@ -180,14 +180,20 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
   }) async {
     final formRef = col.doc(form.id);
     final signatureField = '${role.field}Signature';
+    // Why nothing was written. It is thrown afterwards: an error thrown inside a
+    // transaction reaches the web app without its message.
+    String? refusal;
     await _firestore.runTransaction((transaction) async {
+      refusal = null;
       final current = await transaction.get(formRef);
       if (!current.exists) {
-        throw StateError('This form has been deleted.');
+        refusal = 'This form has been deleted.';
+        return;
       }
       final saved = current.data()?[signatureField];
       if (saved is String && saved.isNotEmpty) {
-        throw StateError('${role.label} has already been signed.');
+        refusal = '${role.label} has already been signed.';
+        return;
       }
       transaction.update(formRef, {
         role.field: name,
@@ -206,6 +212,7 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
         ),
       );
     });
+    if (refusal != null) throw StateError(refusal!);
   }
 
   /// Deletes the form together with the giving and attendance records it created.
