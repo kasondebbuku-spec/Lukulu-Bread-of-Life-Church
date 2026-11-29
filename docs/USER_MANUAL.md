@@ -53,6 +53,11 @@ phone number. Two things to know: no text message is
 sent, so the app cannot prove the number is yours; and a phone account has **no reset
 link** (see *Forgot your password*).
 
+**Your phone number.** If you sign up with an email, there is also a **Phone number**
+box. It is **required if you tick a church role or a ministry** and optional otherwise.
+(If you sign up with a phone number, that number is used.) Leaders' numbers appear in
+the Leaders directory **for other leaders only**.
+
 Every new account starts as a **Member**. If you serve as a Pastor, Elder,
 Deacon, Deaconess, Finance Officer, Secretariat, Hospitality or Financial
 Oversight, tick it under **Do you serve as a leader?** on the sign-up form.
@@ -85,6 +90,19 @@ opens a WhatsApp chat with the church's Admin with a message ready, including th
 phone number or email you typed. Add your name and press send. It only asks for
 help: **it does not reset anything.** Never send a password in a message. (The button
 appears once the church has set the Admin's number.)
+
+### My profile: change your details
+Open your account menu (the round initial at the top of **Home**, or your name at the
+bottom of the side menu) and tap **My profile**. On the **Leaders** screen there is also
+a button at the top for it. You can change your **full name** and **contact phone
+number**, then **Save my details**. If you are a listed leader, the directory updates at
+the same time. The screen also shows how you log in, your roles, and links to
+**Change password** and to ask for a role or ministry position.
+
+**The contact number is not your log-in number.** If you signed up with a phone number,
+changing the contact number does **not** change the number you log in with.
+
+A leader who has not given a number sees a gold reminder on Home until they add one.
 
 ### Change your password
 While you are logged in:

@@ -1133,6 +1133,75 @@ async function main() {
   await check('and still CANNOT do what none of the three allows (change roles)', () =>
     assertFails(updateDoc(doc(ctxFor('triple1'), 'users/many_wait'), { roles: ['finance'] })));
 
+  console.log('\n--- Changing your own details ---');
+  await seedDoc('users/ed_leader', { name: 'Old Name', role: 'member', roles: ['elder'], email: 'ed_leader@test.com' });
+  await seedDoc('users/ed_other', { name: 'Other', roles: ['deacon'], email: 'ed_other@test.com' });
+  await seedDoc('users/ed_member', { name: 'Plain', role: 'member', email: 'ed_member@test.com' });
+  await seedDoc('users/ed_unlisted', { name: 'Unlisted', roles: ['elder'], email: 'ed_unlisted@test.com' });
+  const listed = (name) => ({ name, roles: ['elder'], positions: [] });
+  await seedDoc('leaders/ed_leader', listed('Old Name'));
+  await seedDoc('leaders/ed_other', listed('Other'));
+  const me = (uid) => doc(ctxFor(uid), 'users/' + uid);
+
+  await check('a person CAN change their own name and contact number', () =>
+    assertSucceeds(updateDoc(me('ed_member'), { name: 'New Plain', phone: '260971234567' })));
+  await check('a person CAN remove their contact number', () =>
+    assertSucceeds(updateDoc(me('ed_member'), { phone: deleteField() })));
+  await check('a contact number CANNOT have letters', () =>
+    assertFails(updateDoc(me('ed_member'), { phone: '09abc' })));
+  await check('a contact number CANNOT be very long', () =>
+    assertFails(updateDoc(me('ed_member'), { phone: '1'.repeat(16) })));
+  await check('a name CANNOT be blank', () =>
+    assertFails(updateDoc(me('ed_member'), { name: '' })));
+  await check('a name CANNOT be enormous', () =>
+    assertFails(updateDoc(me('ed_member'), { name: 'x'.repeat(101) })));
+  await check('a name CANNOT be something other than text', () =>
+    assertFails(updateDoc(me('ed_member'), { name: 5 })));
+  await check('how someone logs in CANNOT be changed from the profile', async () => {
+    await assertFails(updateDoc(me('ed_member'), { email: 'finance1@test.com' }));
+    await assertFails(updateDoc(me('ed_member'), { loginKind: 'phone' }));
+  });
+  await check('a person CANNOT change someone else\'s number', () =>
+    assertFails(updateDoc(doc(ctxFor('ed_member'), 'users/ed_leader'), { phone: '260971234567' })));
+  await check('a role CANNOT be slipped in with a new number', () =>
+    assertFails(updateDoc(me('ed_member'), { phone: '260971234567', roles: ['admin'] })));
+
+  await check('a listed leader CAN save name, number, directory and contact together', () => {
+    const db = ctxFor('ed_leader');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users/ed_leader'), { name: 'New Name', phone: '260966111222' });
+    batch.update(doc(db, 'leaders/ed_leader'), { name: 'New Name', updatedAt: serverTimestamp() });
+    batch.set(doc(db, 'leader_contacts/ed_leader'), { phone: '260966111222', email: 'ed_leader@test.com', updatedAt: serverTimestamp() });
+    return assertSucceeds(batch.commit());
+  });
+  await check('the directory CANNOT show a different name from the profile', () =>
+    assertFails(updateDoc(doc(ctxFor('ed_leader'), 'leaders/ed_leader'), { name: 'Bishop', updatedAt: serverTimestamp() })));
+  await check('a leader CANNOT give themselves a role in the directory', () =>
+    assertFails(updateDoc(doc(ctxFor('ed_leader'), 'leaders/ed_leader'), { roles: ['pastor'] })));
+  await check('a leader CANNOT change another leader\'s directory entry', () =>
+    assertFails(updateDoc(doc(ctxFor('ed_leader'), 'leaders/ed_other'), { name: 'New Name', updatedAt: serverTimestamp() })));
+  await check('a leader CANNOT add themselves to the directory', () =>
+    assertFails(setDoc(doc(ctxFor('ed_unlisted'), 'leaders/ed_unlisted'), { ...listed('Unlisted'), updatedAt: serverTimestamp() })));
+  await check('a leader CANNOT remove a directory entry', () =>
+    assertFails(deleteDoc(doc(ctxFor('ed_leader'), 'leaders/ed_leader'))));
+
+  await check('a published number CANNOT differ from the one on the profile', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_leader'), { phone: '260955000000' })));
+  await check('a leader CANNOT publish someone else\'s email as theirs', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_leader'), { phone: '260966111222', email: 'pastor1@test.com' })));
+  await check('a leader CANNOT write another leader\'s contact', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_other'), { phone: '260966111222' })));
+  await check('a plain member CANNOT publish a contact', () =>
+    assertFails(setDoc(doc(ctxFor('ed_member'), 'leader_contacts/ed_member'), { email: 'ed_member@test.com' })));
+  await check('a leader CAN take their own contact down', () =>
+    assertSucceeds(deleteDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_leader'))));
+  await seedDoc('leader_contacts/ed_other', { phone: '260971234567' });
+  await check('a leader CANNOT delete another leader\'s contact', () =>
+    assertFails(deleteDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_other'))));
+  await check('sign-up with an email CAN include a contact number', () =>
+    assertSucceeds(setDoc(doc(ctxFor('ed_new'), 'users/ed_new'),
+      { role: 'member', email: 'ed_new@test.com', phone: '260971234567', requestedRoles: ['elder'] })));
+
   console.log('\n--- Members editing and deleting their own prayer requests ---');
   await seedUser('member3', 'member');
   const prayer = (uid) => ({ userId: uid, userName: uid, request: 'original', status: 'pending' });

@@ -126,7 +126,15 @@ service cloud.firestore {
       allow update: if (isAdmin() && validRoles(request.resource.data)
         && (request.auth.uid != uid || ('admin' in request.resource.data.get('roles', [request.resource.data.get('role', 'member')]))))
         || (isSignedIn() && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'notificationsSeenAt', 'requestedPosition', 'requestedRoles'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'notificationsSeenAt', 'requestedPosition', 'requestedRoles', 'phone'])
+          // Own name and contact number. The number is only for reaching someone:
+          // what a phone account logs in with is its sign-in address, not this.
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name'])
+              || (request.resource.data.name is string && request.resource.data.name.size() > 0
+                  && request.resource.data.name.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone'])
+              || !('phone' in request.resource.data)
+              || (request.resource.data.phone is string && request.resource.data.phone.matches('^[0-9]{9,15}$')))
           // A person may ask for more church roles later; only an Admin grants them.
           && (!('requestedRoles' in request.resource.data)
               || validRequestedRoles(request.resource.data.requestedRoles))
@@ -249,18 +257,35 @@ service cloud.firestore {
         && d.roles is list && d.roles.size() <= 10
         && d.positions is list && d.positions.size() <= 20;
     }
+    function validContact(d) {
+      return d.keys().hasOnly(['email', 'phone', 'updatedAt'])
+        && d.get('email', '') is string && d.get('email', '').size() <= 200
+        && d.get('phone', '') is string && d.get('phone', '').size() <= 20;
+    }
     match /leaders/{uid} {
       allow read: if isSignedIn();
-      allow create, update: if isAdmin() && validLeader(request.resource.data);
+      allow create: if isAdmin() && validLeader(request.resource.data);
+      // A leader already listed may keep their own name up to date, and only to
+      // the name on their own profile. Roles and positions stay with the Admin.
+      allow update: if validLeader(request.resource.data)
+        && (isAdmin()
+            || (isSignedIn() && request.auth.uid == uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+                && request.resource.data.name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name));
       allow delete: if isAdmin();
     }
     match /leader_contacts/{uid} {
       allow read: if isLeaderAccount();
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['email', 'phone', 'updatedAt'])
-        && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 200
-        && request.resource.data.get('phone', '') is string && request.resource.data.get('phone', '').size() <= 20;
-      allow delete: if isAdmin();
+      // A leader may keep their own contact details current: the phone must be the
+      // one on their profile and the email their own sign-in email (or none).
+      allow create, update: if validContact(request.resource.data)
+        && (isAdmin()
+            || (isSignedIn() && request.auth.uid == uid && isLeaderAccount()
+                && request.resource.data.get('phone', '')
+                     == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('phone', '')
+                && (request.resource.data.get('email', '') == ''
+                    || request.resource.data.get('email', '') == request.auth.token.email)));
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
     }
 
     // Ministry reports: a leader (someone an Admin has given a ministry position)

@@ -26,6 +26,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _isSubmitting = false;
   bool _obscurePassword = true;
   final _emailController = TextEditingController();
+
+  /// A number to be reached on, for someone signing up with an email.
+  final _contactPhoneController = TextEditingController();
   String _email = '', _password = '', _name = '';
 
   /// Church roles asked for at sign-up; a person may serve in several.
@@ -41,12 +44,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   @override
   void dispose() {
     _emailController.dispose();
+    _contactPhoneController.dispose();
     super.dispose();
   }
 
+  /// Ticked a church role or a ministry position on the sign-up form.
+  bool get _signingUpAsLeader => _requestedRoles.isNotEmpty || _leadsMinistry;
+
   Future<void> _submit() async {
     if (_isSubmitting) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      // The phone box can be off the screen when Sign Up is tapped.
+      if (!_isLogin &&
+          _signingUpAsLeader &&
+          !isPhoneAttempt(_emailController.text) &&
+          normalizePhone(_contactPhoneController.text) == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Please check your phone number, near the top.')));
+      }
+      return;
+    }
     _formKey.currentState!.save();
 
     setState(() => _isSubmitting = true);
@@ -57,9 +74,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       } else {
         // A number in the box means a phone account, whichever keypad was used.
         final phone = looksLikePhone(_email) ? normalizePhone(_email) : null;
+        final contact = _contactPhoneController.text.trim();
         await auth.signUp(_email, _password, _name,
             requestedRoles: {..._requestedRoles},
             phone: phone,
+            contactPhone: phone == null && contact.isNotEmpty
+                ? normalizePhone(contact)
+                : null,
             requestedPosition: _leadsMinistry ? _position : null);
       }
       if (!mounted) return;
@@ -91,6 +112,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
+
+  Widget _contactPhoneField() => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: TextFormField(
+          key: const Key('contact-phone'),
+          controller: _contactPhoneController,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          inputFormatters: const [_SignInEntryFormatter()],
+          decoration: InputDecoration(
+            labelText: _signingUpAsLeader
+                ? 'Phone number'
+                : 'Phone number (optional)',
+            helperText: _signingUpAsLeader
+                ? 'Shown to other church leaders, not to ordinary members.'
+                : 'So the church can reach you. Members cannot see it.',
+            helperMaxLines: 2,
+            errorMaxLines: 3,
+            prefixIcon: const Icon(Icons.phone_outlined),
+          ),
+          validator: (v) {
+            final t = (v ?? '').trim();
+            if (t.isEmpty) {
+              return _signingUpAsLeader
+                  ? 'Leaders need a phone number so others can reach them'
+                  : null;
+            }
+            return normalizePhone(t) != null ? null : phoneProblem(t);
+          },
+        ),
+      );
 
   /// The ticked roles' names, in a fixed order.
   List<String> _roleWords() => [
@@ -308,6 +361,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     : 'No email? Use your phone number'),
                               ),
                             ),
+                            // With an email, ask for a number too. A phone
+                            // sign-up already gave one in the box above.
+                            if (!_isLogin && !_usePhone)
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _emailController,
+                                builder: (context, value, _) =>
+                                    isPhoneAttempt(value.text)
+                                        ? const SizedBox.shrink()
+                                        : _contactPhoneField(),
+                              ),
                             const SizedBox(height: 14),
                             TextFormField(
                               decoration: InputDecoration(

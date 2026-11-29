@@ -6,6 +6,7 @@ import '../../../core/providers/ministry_providers.dart';
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../account/screens/profile_screen.dart';
 import '../../../models/ministry_position.dart';
 import '../../../services/leader_directory_service.dart';
 import '../widgets/ministry_position_fields.dart';
@@ -107,6 +108,13 @@ class LeadersScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Leaders'),
         actions: [
+          IconButton(
+            key: const Key('my-profile'),
+            tooltip: 'My profile: change your details',
+            icon: const Icon(Icons.manage_accounts_outlined),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen())),
+          ),
           if (access.isAdmin)
             IconButton(
               key: const Key('refresh-directory'),

@@ -19,13 +19,16 @@ import 'package:church_cms/services/role_request_service.dart';
 
 class _SignUpSpy implements AuthService {
   final signUps = <List<Object?>>[];
+  final contacts = <String?>[];
   final signIns = <String>[];
 
   @override
   Future<User?> signUp(String email, String password, String name,
       {Set<UserRole> requestedRoles = const {},
       MinistryPosition? requestedPosition,
-      String? phone}) async {
+      String? phone,
+      String? contactPhone}) async {
+    contacts.add(contactPhone);
     signUps.add([email, name, requestedRoles.map((r) => r.name).toSet()]);
     return null;
   }
@@ -219,7 +222,9 @@ void main() {
       await tick(tester, UserRole.finance);
       expect(find.textContaining('approve your Elder, Finance Officer and Secretariat'),
           findsOneWidget);
+      await tester.enterText(find.byKey(const Key('contact-phone')), '0966111222');
       await submit(tester);
+      expect(spy.contacts.single, '260966111222');
       expect(spy.signUps.single, [
         'm@x.org',
         'Mary',

@@ -14,6 +14,7 @@ class _FakeAuthService implements AuthService {
   final resets = <String>[];
   final signUps = <List<String?>>[];
   final phones = <String?>[];
+  final contacts = <String?>[];
   final positions = <MinistryPosition?>[];
 
   @override
@@ -29,7 +30,9 @@ class _FakeAuthService implements AuthService {
   Future<User?> signUp(String email, String password, String name,
       {Set<UserRole> requestedRoles = const {},
       MinistryPosition? requestedPosition,
-      String? phone}) async {
+      String? phone,
+      String? contactPhone}) async {
+    contacts.add(contactPhone);
     signUps.add([email, name]);
     phones.add(phone);
     positions.add(requestedPosition);
@@ -282,7 +285,9 @@ void main() {
       await tester.tap(find.text('Choir').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ministry-title')), 'Leader');
+      await tester.enterText(find.byKey(const Key('contact-phone')), '0966111222');
       await signUp(tester);
+      expect(fake.contacts.single, '260966111222');
       expect(fake.positions.single,
           const MinistryPosition(ministry: 'Choir', title: 'Leader'));
       expect(find.textContaining('Choir · Leader'), findsOneWidget);

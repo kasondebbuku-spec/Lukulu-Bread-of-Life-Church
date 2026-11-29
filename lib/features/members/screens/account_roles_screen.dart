@@ -11,7 +11,13 @@ import 'add_staff_dialog.dart';
 
 class RegisteredAccount {
   const RegisteredAccount(this.id, this.name, this.email, this.access,
-      {this.requestedRoles = const [], this.requestedPosition});
+      {this.requestedRoles = const [],
+      this.requestedPosition,
+      this.contactPhone = ''});
+
+  /// A number to reach them on (digits), if they gave one. It can be changed by
+  /// the person, unlike the number a phone account logs in with.
+  final String contactPhone;
 
   /// [email] is the phone number for someone who signed up with one.
   final String id, name, email;
@@ -41,12 +47,14 @@ final registeredAccountsProvider =
       final access = UserAccess.fromData(data);
       // Someone who signed up with a phone number has a made-up email behind the
       // scenes; show their number instead.
-      final phone = data['phone'] is String && (data['phone'] as String).isNotEmpty
-          ? formatPhone(data['phone'] as String)
-          : null;
+      final contact = data['phone'] is String ? data['phone'] as String : '';
       final rawEmail = data['email'] as String? ?? '';
       return RegisteredAccount(doc.id, data['name'] as String? ?? 'Member',
-          isPhoneLoginEmail(rawEmail) ? (phone ?? rawEmail) : rawEmail, access,
+          isPhoneLoginEmail(rawEmail)
+              ? formatPhone(phoneFromLoginEmail(rawEmail)!)
+              : rawEmail,
+          access,
+          contactPhone: contact,
           requestedRoles: pendingRoleRequests(data, access),
           requestedPosition: MinistryPosition.fromMap(data['requestedPosition']));
     }).toList();
@@ -256,9 +264,13 @@ class _PendingRequests extends ConsumerWidget {
               ListTile(
                 key: ValueKey('request-${account.id}-${role.name}'),
                 title: Text(account.label),
-                subtitle: Text('Wants to be ${role.label}'
-                    '${opensFinances(role) ? '\nThis opens the church\'s money records.' : ''}'),
-                isThreeLine: opensFinances(role),
+                subtitle: Text([
+                  'Wants to be ${role.label}',
+                  if (account.contactPhone.isNotEmpty)
+                    'Contact: ${prettyPhone(account.contactPhone)}',
+                  if (opensFinances(role)) "This opens the church's money records.",
+                ].join('\n')),
+                isThreeLine: opensFinances(role) || account.contactPhone.isNotEmpty,
                 trailing: Wrap(spacing: 4, children: [
                   TextButton(
                     key: Key('decline-${account.id}-${role.name}'),
