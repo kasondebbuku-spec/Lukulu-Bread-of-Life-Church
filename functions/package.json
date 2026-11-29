@@ -4,7 +4,7 @@
   "description": "Sends phone notifications for the Lukulu Bread of Life Church app",
   "main": "index.js",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "scripts": {
     "test": "node --test"
