@@ -12,6 +12,7 @@ it does nothing until the three steps below are done. Until then the app hides t
 | Pastor and Admin | a leader sent a **ministry report** |
 | The leader | their report was **reviewed** (with the Pastor's reply) |
 | Admin | someone asked for a **role** or a **ministry position** |
+| Elders, or Elders, Deacons and Deaconesses (as the Pastor chose) | the Pastor **shared a prayer request** (never its wording) |
 | Finance, Financial Oversight, Pastor, Admin | a **Sunday income form was saved** (who and when, never an amount) |
 | Everyone | a new **event**; a new **announcement** (leaders only for a leaders-only one) |
 
