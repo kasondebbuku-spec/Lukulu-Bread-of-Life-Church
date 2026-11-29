@@ -15,6 +15,7 @@ import '../../../core/widgets/tag_chip.dart';
 import '../../../models/giving_record.dart';
 import '../../../repositories/repository_providers.dart';
 import '../giving_theme.dart';
+import '../widgets/member_account_dropdown.dart';
 import '../zmw_denominations.dart';
 import 'income_forms_list_screen.dart';
 import 'pledges_screen.dart';
@@ -159,17 +160,6 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
     _saveError = null;
     _memberNameController.clear();
     _amountController.clear();
-    List<RegisteredAccount> accounts;
-    try {
-      accounts = await ref.read(registeredAccountsProvider.future);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not load member accounts. Please retry.')));
-      }
-      return;
-    }
-    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -182,29 +172,16 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                      labelText: 'Link to member account'),
-                  items: [
-                    const DropdownMenuItem(
-                        value: '',
-                        child: Text('Unlinked / visitor contribution')),
-                    for (final account in accounts)
-                      DropdownMenuItem(
-                          value: account.id,
-                          child: Text(account.label,
-                              overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (id) => setDialogState(() {
-                            _selectedAccount = id == null || id.isEmpty
-                                ? null
-                                : accounts.firstWhere((a) => a.id == id);
-                            _memberNameController.text =
-                                _selectedAccount?.name ?? '';
-                          }),
+                // Watched, not read once: the first answer can be only what this
+                // device already had, and the rest arrive a moment later.
+                MemberAccountDropdown(
+                  label: 'Link to member account',
+                  noneLabel: 'Unlinked / visitor contribution',
+                  enabled: !_saving,
+                  onChosen: (account) => setDialogState(() {
+                    _selectedAccount = account;
+                    _memberNameController.text = account?.name ?? '';
+                  }),
                 ),
                 const Text(
                     'Choose the correct email address. Only that account can see this contribution in My Giving. Unlinked entries remain private to Finance.'),
@@ -277,29 +254,12 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
 
   Future<void> _linkContribution(GivingRecord record) async {
     try {
-      final accounts = await ref.read(registeredAccountsProvider.future);
-      if (!mounted) return;
-      final accountId = await showDialog<String>(
+      final account = await showDialog<RegisteredAccount>(
           context: context,
-          builder: (context) => SimpleDialog(
-                title: Text(
-                    'Link ${record.memberName} — ${record.currency} ${record.amount.toStringAsFixed(2)}'),
-                children: [
-                  const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                          'Choose the verified contributor account. This shares this individual entry with that member. Do not link a service total or pooled offering to one person.')),
-                  for (final account in accounts)
-                    SimpleDialogOption(
-                        onPressed: () => Navigator.pop(context, account.id),
-                        child: Text(account.label)),
-                  SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel')),
-                ],
-              ));
-      if (accountId == null) return;
-      final account = accounts.firstWhere((a) => a.id == accountId);
+          builder: (context) => LinkAccountDialog(
+              title:
+                  'Link ${record.memberName} — ${record.currency} ${record.amount.toStringAsFixed(2)}'));
+      if (account == null) return;
       final firestore = ref.read(firestoreProvider);
       final uid = ref.read(authStateChangesProvider).value!.uid;
       final document = firestore.collection('giving').doc(record.id);
@@ -333,6 +293,9 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
           body: Center(child: Text('Financial access required.')));
     }
     final canEdit = ref.watch(userRoleProvider).canManageGiving;
+    // Start fetching the registered people now, so the list is already complete
+    // when someone opens a window that needs it.
+    if (canEdit) ref.listen(registeredAccountsProvider, (_, __) {});
     final recordsAsync = ref.watch(givingRecordsProvider);
     final totalThisMonth = ref.watch(givingTotalThisMonthProvider);
     final totalAllTime = ref.watch(givingTotalAllTimeProvider);

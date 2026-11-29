@@ -623,7 +623,7 @@ void main() {
       final repo = await pump(tester, const UserAccess({UserRole.finance}), items: items);
       await tester.tap(find.byKey(const Key('record-pledge')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<RegisteredAccount>));
+      await tester.tap(find.byKey(const Key('member-account')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Peter Kabwe (peter@x.com)').last);
       await tester.pumpAndSettle();
@@ -693,7 +693,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pledge-not-registered')));
       await tester.pumpAndSettle();
-      expect(find.byType(DropdownButtonFormField<RegisteredAccount>), findsNothing);
+      expect(find.byKey(const Key('member-account')), findsNothing);
       await tester.enterText(find.byKey(const Key('pledge-guest-name')), '  John Phiri ');
       await tester.enterText(find.widgetWithText(TextFormField, 'Amount pledged (ZMW)'), '400');
       await tester.tap(find.text('Save'));

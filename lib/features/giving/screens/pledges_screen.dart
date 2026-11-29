@@ -29,16 +29,7 @@ class _PledgesScreenState extends ConsumerState<PledgesScreen> {
   Future<void> _record(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final actor = ref.read(auditActorProvider);
-    List<RegisteredAccount> accounts;
-    try {
-      accounts = await ref.read(registeredAccountsProvider.future);
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Could not load member accounts. Please try again.')));
-      return;
-    }
-    if (!context.mounted) return;
-    final draft = await showPledgeDialog(context, accounts: accounts);
+    final draft = await showPledgeDialog(context, forSomeone: true);
     if (draft == null) return;
     final account = draft.account;
     final guestName = draft.guestName;
@@ -95,6 +86,8 @@ class _PledgesScreenState extends ConsumerState<PledgesScreen> {
   @override
   Widget build(BuildContext context) {
     final canRecord = ref.watch(userRoleProvider).value?.canManageGiving == true;
+    // Fetched ahead of time, so the list is complete when the window opens.
+    if (canRecord) ref.listen(registeredAccountsProvider, (_, __) {});
     final theme = Theme.of(context);
     final all = ref.watch(allPledgeProgressProvider);
     final open = all.where((p) => p.state != PledgeState.cancelled).toList();

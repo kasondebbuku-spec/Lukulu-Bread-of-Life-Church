@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../models/pledge.dart';
 import '../../members/screens/account_roles_screen.dart';
+import 'member_account_dropdown.dart';
 
 /// What the pledge dialog hands back.
 class PledgeDraft {
@@ -29,24 +30,26 @@ class PledgeDraft {
 const pledgeMaxAmount = 10000000.0;
 const pledgeNoteMaxLength = 200;
 
-/// Asks for a pledge's amount, due date and an optional note. Pass [accounts]
-/// when recording on a member's behalf (the Finance Officer chooses whose);
-/// leave it null for a member making their own. Pass [existing] to change one.
+/// Asks for a pledge's amount, due date and an optional note. Pass
+/// [forSomeone] when recording on a member's behalf (the Finance Officer chooses
+/// whose); leave it false for a member making their own. Pass [existing] to
+/// change one.
 Future<PledgeDraft?> showPledgeDialog(
   BuildContext context, {
   Pledge? existing,
-  List<RegisteredAccount>? accounts,
+  bool forSomeone = false,
 }) =>
     showDialog<PledgeDraft>(
       context: context,
-      builder: (context) => _PledgeDialog(existing: existing, accounts: accounts),
+      builder: (context) =>
+          _PledgeDialog(existing: existing, forSomeone: forSomeone),
     );
 
 class _PledgeDialog extends StatefulWidget {
-  const _PledgeDialog({this.existing, this.accounts});
+  const _PledgeDialog({this.existing, this.forSomeone = false});
 
   final Pledge? existing;
-  final List<RegisteredAccount>? accounts;
+  final bool forSomeone;
 
   @override
   State<_PledgeDialog> createState() => _PledgeDialogState();
@@ -107,7 +110,7 @@ class _PledgeDialogState extends State<_PledgeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = widget.accounts;
+    final forSomeone = widget.forSomeone;
     return AlertDialog(
       title: Text(widget.existing == null ? 'New pledge' : 'Change pledge'),
       scrollable: true,
@@ -118,7 +121,7 @@ class _PledgeDialogState extends State<_PledgeDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (accounts != null) ...[
+              if (forSomeone) ...[
                 SwitchListTile(
                   key: const Key('pledge-not-registered'),
                   contentPadding: EdgeInsets.zero,
@@ -139,24 +142,16 @@ class _PledgeDialogState extends State<_PledgeDialog> {
                         (v ?? '').trim().isEmpty ? 'Enter their name' : null,
                   )
                 else
-                  DropdownButtonFormField<RegisteredAccount>(
-                    isExpanded: true,
-                    initialValue: _account,
-                    decoration: const InputDecoration(labelText: 'Member account'),
-                    items: [
-                      for (final a in accounts)
-                        DropdownMenuItem(
-                            value: a,
-                            child: Text(a.label, overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (a) => setState(() => _account = a),
-                    validator: (a) => a == null ? 'Choose the member' : null,
+                  MemberAccountDropdown(
+                    label: 'Member account',
+                    requiredMessage: 'Choose the member',
+                    onChosen: (a) => setState(() => _account = a),
                   ),
                 const SizedBox(height: 12),
               ],
               TextFormField(
                 controller: _amount,
-                autofocus: accounts == null,
+                autofocus: !forSomeone,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'Amount pledged (ZMW)'),
                 validator: (v) {
