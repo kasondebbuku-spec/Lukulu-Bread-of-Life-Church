@@ -140,6 +140,15 @@ void main() {
       expect(find.byKey(const Key('add-giving-details')), findsNothing);
     });
 
+    testWidgets('invites the Admin to add them, not to ask someone else',
+        (tester) async {
+      await pump(tester, const HowToGiveScreen(),
+          none: true, role: UserRole.admin);
+      expect(find.textContaining("Add the church's bank account"),
+          findsOneWidget);
+      expect(find.textContaining('ask the Finance Officer'), findsNothing);
+    });
+
     testWidgets('only the Admin is offered changing it', (tester) async {
       for (final role in [UserRole.finance, UserRole.pastor]) {
         await pump(tester, const HowToGiveScreen(), role: role);

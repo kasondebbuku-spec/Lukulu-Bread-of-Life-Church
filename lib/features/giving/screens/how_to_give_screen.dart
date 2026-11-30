@@ -88,7 +88,7 @@ class _HowToGiveScreenState extends ConsumerState<HowToGiveScreen> {
       'In your bank or mobile money app, choose to send money to a bank account.',
       'Choose ${d.bankName} and enter the account number above.',
       'Before you confirm, check the account number, and the account name if your app shows it.',
-      'Type the reference below, so your gift can be recorded as yours.',
+      'Type the reference shown above, so your gift can be recorded as yours.',
       'Keep the receipt.',
     ];
     return [
@@ -201,10 +201,12 @@ class _HowToGiveScreenState extends ConsumerState<HowToGiveScreen> {
                 children: d != null
                     ? _details(d, isAdmin)
                     : [
-                        const Padding(
-                          padding: EdgeInsets.all(24),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
                           child: Text(
-                              "The church's giving details have not been added yet. Please ask the Finance Officer.",
+                              isAdmin
+                                  ? "Add the church's bank account, so members can see where to send tithes, offerings and pledges."
+                                  : "The church's giving details have not been added yet. Please ask the Finance Officer.",
                               textAlign: TextAlign.center),
                         ),
                         if (isAdmin)
