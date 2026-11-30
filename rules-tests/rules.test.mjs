@@ -189,6 +189,58 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- The church giving account ---');
+  const account = (uid, over = {}) => ({
+    bankName: 'Example Bank', accountName: 'Example Church', accountNumber: '0000000000000',
+    branch: '', note: '', updatedByUid: uid, updatedByName: 'Admin', updatedAt: serverTimestamp(),
+    ...over,
+  });
+  const accountRef = (uid) => doc(ctxFor(uid), 'church_settings/giving_details');
+  for (const who of ['finance1', 'pastor1', 'secretariat1', 'oversight1', 'member1']) {
+    await check(`${who} CANNOT add the giving account`, () =>
+      assertFails(setDoc(accountRef(who), account(who))));
+  }
+  await check('admin CAN add the giving account', () =>
+    assertSucceeds(setDoc(accountRef('admin1'), account('admin1'))));
+  for (const who of ['member1', 'finance1', 'pastor1']) {
+    await check(`${who} CAN read the giving account`, () =>
+      assertSucceeds(getDoc(accountRef(who))));
+  }
+  await check('someone signed out CANNOT read the giving account', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'church_settings/giving_details'))));
+  for (const who of ['finance1', 'pastor1', 'member1']) {
+    await check(`${who} CANNOT change the account number`, () =>
+      assertFails(updateDoc(accountRef(who), {
+        accountNumber: '9999999999', updatedByUid: who, updatedAt: serverTimestamp() })));
+  }
+  await check('admin CAN correct it', () =>
+    assertSucceeds(setDoc(accountRef('admin1'), account('admin1', { accountNumber: '1111111111' }))));
+  for (const [why, over] of [
+    ['under another person\'s id', { updatedByUid: 'finance1' }],
+    ['with a made-up time', { updatedAt: new Date('2020-01-01') }],
+    ['with letters in the number', { accountNumber: '12345abc' }],
+    ['with too short a number', { accountNumber: '12345' }],
+    ['with no account name', { accountName: '' }],
+    ['with an extra field', { payTo: 'someone' }],
+    ['with a very long note', { note: 'x'.repeat(501) }],
+  ]) {
+    await check(`admin CANNOT save it ${why}`, () =>
+      assertFails(setDoc(accountRef('admin1'), account('admin1', over))));
+  }
+  await check('admin CANNOT delete it', () => assertFails(deleteDoc(accountRef('admin1'))));
+  await check('admin CANNOT add some other setting', () =>
+    assertFails(setDoc(doc(ctxFor('admin1'), 'church_settings/other'), account('admin1'))));
+  await check('admin CAN save it with its activity log entry in one batch', () => {
+    const db = ctxFor('admin1');
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'church_settings/giving_details'), account('admin1'));
+    batch.set(doc(db, 'audit_log/giving-account-1'), {
+      action: 'update', entity: 'giving_details', entityId: 'giving_details',
+      summary: 'Giving account', detail: 'Now: x', userId: 'admin1', userName: 'Admin',
+      createdAt: serverTimestamp() });
+    return assertSucceeds(batch.commit());
+  });
+
   console.log('\n--- The alerts server\'s list of alerts already sent ---');
   await seedDoc('push_sent/event_e1', { by: 'admin1' });
   for (const who of ['admin1', 'pastor1', 'member1']) {

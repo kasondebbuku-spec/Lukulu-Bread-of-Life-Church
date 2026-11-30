@@ -5,9 +5,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../models/audit_entry.dart';
+import '../../../repositories/giving_details_repository.dart';
 import '../../../repositories/repository_providers.dart';
 
-/// Who created, edited or deleted Sunday Income Forms, newest first.
+/// Who created, edited or deleted Sunday Income Forms, and who set the giving
+/// account, newest first.
 class AuditLogScreen extends ConsumerWidget {
   const AuditLogScreen({super.key});
 
@@ -56,7 +58,9 @@ class AuditLogScreen extends ConsumerWidget {
                     backgroundColor: _color(e.action).withValues(alpha: 0.12),
                     child: Icon(_icon(e.action), color: _color(e.action)),
                   ),
-                  title: Text('${e.userName} ${e.action.label} a Sunday Income Form'),
+                  title: Text(e.entity == GivingDetailsRepository.auditEntity
+                      ? "${e.userName} ${e.action.label} the church's giving account"
+                      : '${e.userName} ${e.action.label} a Sunday Income Form'),
                   subtitle: Text('${e.summary}\n${e.detail}\n${_when(e.createdAt)}'),
                   isThreeLine: true,
                 ),

@@ -445,6 +445,30 @@ Nobody else can see them.
 - Each entry shows a **Reference**. If something is missing or wrong, contact the
   Finance team and quote the reference. Older gifts may need to be linked by Finance.
 
+### How to give (the church's bank account)
+On **Home** or **My Giving**, tap **How to give: tithe, offering and pledges**
+(or **How to pay a pledge** under your pledges). The page shows the bank, the
+account name and number, with a **Copy** button. Choose what the money is for and
+copy the **reference** (your name and, for example, TITHE), then send it from your
+bank or mobile money app and **keep the receipt**.
+
+- **The app does not take or move money.** Your gift appears in **My Giving** once
+  the Finance Officer records it under your name; a pledge payment then counts
+  towards your pledge.
+- **Only use the account shown there.** If anyone sends you a different number, do
+  not send money to it; check with the Pastor or Finance Officer first.
+
+**Admin: setting the account.** Until it is added, only you see the card **Add the
+church's giving account**. Enter the bank, the account name **exactly as the
+bank has it**, and the number **twice**; check them against the bank's own record
+(a statement or a letter from the bank, not a message someone forwarded) and
+confirm. To correct it, open the page and tap **Change giving details**.
+
+- **Only the Admin can change it**, so keep the Admin account safe: a strong
+  password that is not shared.
+- The page shows who last changed it, and the **Activity log** keeps the old and
+  new details. Look at the page from time to time to check the number.
+
 ### My Pledges
 A pledge is a promise to give an amount by a date. **My Pledges** sits at the top
 of My Giving.

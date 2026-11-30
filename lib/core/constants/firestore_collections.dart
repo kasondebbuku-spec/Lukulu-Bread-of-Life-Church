@@ -15,4 +15,5 @@ abstract final class FirestoreCollections {
   static const ministryReports = 'ministry_reports';
   static const serviceReports = 'service_reports';
   static const auditLog = 'audit_log';
+  static const churchSettings = 'church_settings';
 }

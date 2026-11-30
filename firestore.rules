@@ -405,6 +405,28 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Where members send tithes, offerings and pledges. A changed number could
+    // send people's money to someone else, so only the Admin may write it, the
+    // record names who did, and it cannot be deleted from the app.
+    function validGivingDetails(d) {
+      return d.keys().hasOnly(['bankName', 'accountName', 'accountNumber', 'branch', 'note',
+               'updatedByUid', 'updatedByName', 'updatedAt'])
+        && d.keys().hasAll(['bankName', 'accountName', 'accountNumber',
+               'updatedByUid', 'updatedByName', 'updatedAt'])
+        && d.bankName is string && d.bankName.size() > 0 && d.bankName.size() <= 60
+        && d.accountName is string && d.accountName.size() > 0 && d.accountName.size() <= 120
+        && d.accountNumber is string && d.accountNumber.matches('^[0-9]{6,20}$')
+        && d.get('branch', '') is string && d.get('branch', '').size() <= 60
+        && d.get('note', '') is string && d.get('note', '').size() <= 500
+        && d.updatedByName is string && d.updatedByName.size() <= 100
+        && d.updatedByUid == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+    match /church_settings/giving_details {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && validGivingDetails(request.resource.data);
+    }
+
     // Events are public to every signed-in member; only certain roles edit them.
     match /events/{id} {
       allow read: if isSignedIn();

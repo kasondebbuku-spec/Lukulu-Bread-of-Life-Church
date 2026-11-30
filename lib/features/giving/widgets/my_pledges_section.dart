@@ -7,6 +7,9 @@ import '../../../core/providers/pledge_providers.dart';
 import '../../../models/pledge.dart';
 import 'pledge_card.dart';
 import 'pledge_dialog.dart';
+import '../../../core/providers/giving_details_providers.dart';
+import '../screens/how_to_give_screen.dart';
+import '../../../models/giving_record.dart';
 
 /// Asks before cancelling a pledge. Cancelling keeps the record (it just stops
 /// counting and stops reminding).
@@ -128,6 +131,20 @@ class MyPledgesSection extends ConsumerWidget {
             ),
           Text('Giving recorded in your name as a Pledge counts towards your pledges automatically.',
               style: theme.textTheme.bodySmall),
+          if (ref.watch(givingDetailsProvider).valueOrNull != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('how-to-pay-pledge'),
+                icon: const Icon(Icons.account_balance_outlined),
+                label: const Text('How to pay a pledge'),
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const HowToGiveScreen(
+                            purpose: GivingCategory.pledge))),
+              ),
+            ),
         ],
       ],
     );
