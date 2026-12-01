@@ -705,7 +705,8 @@ given a role before the directory existed, tap the **refresh** button at the top
 Besides the bell inside the app, the church app can send a **notification to your
 phone**, even when the app is closed.
 
-1. Open **Notifications** (the bell on Home, or **Notices** on a phone).
+1. On **Home**, tap the **bell** to open **Notifications**. (On a phone, **Notices** is
+   the announcements page, not this.)
 2. Tap **Turn on alerts** and choose **Allow** when your browser asks.
 3. To stop them, open the same screen and tap **Turn off**.
 
