@@ -65,20 +65,32 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DashboardHeader(
-                    greeting: '${greetingFor(now)}, $firstName',
-                    userName: userName,
-                    role: role,
-                    onLogout: () => ref.read(signOutProvider)(),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: DashboardHeader(
+                      greeting: '${greetingFor(now)}, $firstName',
+                      userName: userName,
+                      role: role,
+                      onLogout: () => ref.read(signOutProvider)(),
+                    ),
                   ),
-                  const MonthlyThemeCard(),
+                ),
+              ),
+              // Edge to edge, so it sits outside the page's side margins.
+              const MonthlyThemeCard(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                   const PendingRoleBanner(),
                   const AddPhoneBanner(),
                   const PledgeReminderBanner(),
@@ -137,9 +149,12 @@ class DashboardScreen extends ConsumerWidget {
                       );
                     },
                   ),
-                ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

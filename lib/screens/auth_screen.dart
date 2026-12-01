@@ -12,6 +12,8 @@ import '../models/phone_login.dart';
 import '../models/role_request.dart';
 import '../core/theme/app_theme.dart';
 import '../features/account/widgets/admin_whatsapp_button.dart';
+import '../core/providers/monthly_theme_providers.dart';
+import '../features/dashboard/widgets/theme_poster.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -237,6 +239,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
+  /// The month's poster across the top, before anyone has signed in.
+  Widget _loginPoster() {
+    final theme = ref.watch(loginPosterProvider);
+    if (theme == null) return const SizedBox.shrink();
+    return ThemePoster(theme: theme, maxHeight: 300);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -252,12 +261,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ],
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              // Centred when the page is short, scrolling when it is long.
+              constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _loginPoster(),
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset(
@@ -480,6 +497,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
                 ],
               ),
             ),

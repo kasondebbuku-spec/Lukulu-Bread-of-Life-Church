@@ -10,6 +10,7 @@ import 'package:church_cms/core/providers/user_role_provider.dart';
 import 'package:church_cms/core/theme/app_theme.dart';
 import 'package:church_cms/features/dashboard/widgets/monthly_theme_card.dart';
 import 'package:church_cms/models/monthly_theme.dart';
+import 'package:church_cms/screens/auth_screen.dart';
 import 'package:church_cms/repositories/monthly_theme_repository.dart';
 import 'package:church_cms/repositories/repository_providers.dart';
 
@@ -97,9 +98,10 @@ void main() {
       {MonthlyTheme? theme = _december,
       UserRole role = UserRole.member,
       DateTime? now,
+      Size size = const Size(390, 900),
       Stream<MonthlyTheme?>? stream,
       _FakeRepository? repo}) async {
-    tester.view.physicalSize = const Size(390, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -186,6 +188,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the poster runs edge to edge, with no gap at either side',
+        (tester) async {
+      await pump(tester, theme: null);
+      final box = find.byKey(const Key('theme-poster'));
+      expect(tester.getTopLeft(box).dx, 0);
+      expect(tester.getTopRight(box).dx, 390);
+      // On a phone it is the whole poster at its own shape: nothing to fill.
+      expect(find.byType(ImageFiltered), findsNothing);
+    });
+
+    testWidgets('on a wide screen it still reaches both edges, uncropped',
+        (tester) async {
+      await pump(tester, theme: null, size: const Size(1400, 900));
+      final box = find.byKey(const Key('theme-poster'));
+      expect(tester.getTopLeft(box).dx, 0);
+      expect(tester.getTopRight(box).dx, 1400);
+      expect(tester.getSize(box).height, lessThanOrEqualTo(560));
+      // The poster is whole and at its own shape; a soft blur fills the sides.
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      final shown = tester.widget<Image>(find.descendant(
+          of: find.byType(AspectRatio), matching: find.byType(Image)));
+      expect(shown.fit, BoxFit.contain);
+      final size = tester.getSize(find.descendant(
+          of: find.byType(AspectRatio), matching: find.byType(Image)));
+      expect(size.width / size.height, closeTo(720 / 894, 0.001));
+      expect(tester.takeException(), isNull);
+    });
+
     test('the poster is in the app', () async {
       expect(File('assets/images/theme_2026_12.jpg').existsSync(), isTrue);
       expect(File('pubspec.yaml').readAsStringSync(),
@@ -262,6 +292,67 @@ void main() {
       expect(find.text('Could not save. Check your connection and try again.'),
           findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Hope'), findsOneWidget);
+    });
+  });
+
+  group('on the login and sign-up page', () {
+    Future<void> pumpLogin(WidgetTester tester, DateTime today,
+        {Size size = const Size(500, 1000)}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [themeClockProvider.overrideWithValue(() => today)],
+        child: MaterialApp(theme: AppTheme.lightTheme, home: const AuthScreen()),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('December shows the poster above the form, edge to edge',
+        (tester) async {
+      await pumpLogin(tester, DateTime(2026, 12, 9));
+      final box = find.byKey(const Key('theme-poster'));
+      expect(box, findsOneWidget);
+      expect(tester.getTopLeft(box).dx, 0);
+      expect(tester.getTopRight(box).dx, 500);
+      expect(tester.getTopLeft(box).dy, 0, reason: 'at the very top');
+      // The form is still on screen below it.
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(tester.getBottomLeft(find.text('Welcome Back')).dy, lessThan(1000));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sign-up shows it too', (tester) async {
+      await pumpLogin(tester, DateTime(2026, 12, 9));
+      await tester.ensureVisible(find.text('Need an account? Sign up'));
+      await tester.tap(find.text('Need an account? Sign up'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.byKey(const Key('theme-poster')), findsOneWidget);
+    });
+
+    testWidgets('tapping it fills the screen', (tester) async {
+      await pumpLogin(tester, DateTime(2026, 12, 9));
+      await tester.tap(find.byKey(const Key('theme-poster')));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+    });
+
+    testWidgets('a month without a poster shows nothing extra', (tester) async {
+      await pumpLogin(tester, DateTime(2027, 2, 9));
+      expect(find.byKey(const Key('theme-poster')), findsNothing);
+      expect(find.text('Welcome Back'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone and a wide screen without overflow',
+        (tester) async {
+      for (final size in const [Size(360, 640), Size(1400, 900)]) {
+        await pumpLogin(tester, DateTime(2026, 12, 9), size: size);
+        expect(tester.takeException(), isNull, reason: '$size');
+        expect(find.byKey(const Key('theme-poster')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
   });
 }
