@@ -448,9 +448,30 @@ service cloud.firestore {
     }
 
     // Events are public to every signed-in member; only certain roles edit them.
+    // An event may carry a link to register (a secure web link, which people are
+    // sent to) and a flag that it has a picture. The picture is kept in its own
+    // record, which can exist only together with its event.
+    function validEvent(d) {
+      return (!('registerLink' in d)
+          || (d.registerLink is string && d.registerLink.matches('^https://[^\\s]{4,490}$')))
+        && (!('hasPicture' in d) || d.hasPicture is bool);
+    }
     match /events/{id} {
       allow read: if isSignedIn();
-      allow write: if canManageEvents();
+      allow create, update: if canManageEvents() && validEvent(request.resource.data);
+      allow delete: if canManageEvents();
+    }
+    match /event_pictures/{id} {
+      allow read: if isSignedIn();
+      allow create, update: if canManageEvents()
+        && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 700000
+        && request.resource.data.contentType == 'image/jpeg'
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/events/$(id));
+      allow delete: if canManageEvents();
     }
 
     // 'leaders'-only announcements are hidden from plain members server-side,

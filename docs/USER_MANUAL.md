@@ -566,8 +566,22 @@ different counts, the Tracker says so: check them if they are for the same
 service. The Finance Officer can read the Tracker for this, but cannot change
 counts typed into it.
 
-**Events** (everyone views; Secretariat and Admin manage). Add an event with a
-title, date and location. Upcoming events also appear on Home.
+**Events** (everyone views; Pastor, Secretariat and Admin manage). Tap **+** to add an
+event with a title, date and location. Upcoming events also appear on Home. Two
+extras are optional:
+
+- **Picture:** choose a poster or flyer. It is shrunk on your device before it is
+  saved, so a large photo is fine. Anyone can tap the event to see it, and tap the
+  picture to fill the screen and zoom.
+- **Link to register:** a link to sign up or record attendance, such as a Google
+  Form. It must start with `https://` (if you leave that off, it is added). On the
+  event page everyone sees a **Register to attend** button, with the website it
+  opens written underneath, so people can check it before entering anything.
+
+Tap the **pencil** on an event to add or change the picture or link later (**Remove**
+takes the picture off), and the **bin** to delete the event with its picture.
+Events with a picture or link are marked **Picture** and **Register** in the list.
+The app does not record who registered: that is done by the form the link opens.
 
 **Announcements.** Leaders (Elders, Deacons, Deaconesses, Pastor, Secretariat,
 Admin) can post. An announcement can be for **everyone** or for **leaders only**;

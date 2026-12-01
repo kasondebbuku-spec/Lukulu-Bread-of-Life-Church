@@ -189,6 +189,81 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- Events with a registration link and a picture ---');
+  const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
+  const withLink = (link) => ({ title: 'Youth Night', registerLink: link });
+  for (const who of ['pastor1', 'secretariat1', 'admin1']) {
+    await check(`${who} CAN add an event with a secure link`, () =>
+      assertSucceeds(setDoc(evRef(who, `lk-${who}`), withLink('https://forms.gle/abc123'))));
+  }
+  for (const who of ['elder1', 'finance1', 'member1']) {
+    await check(`${who} CANNOT add an event with a link`, () =>
+      assertFails(setDoc(evRef(who, `lk-${who}`), withLink('https://forms.gle/abc123'))));
+  }
+  for (const [why, link] of [
+    ['a plain http link', 'http://forms.gle/abc'],
+    ['a javascript link', 'javascript:alert(1)'],
+    ['a link with spaces', 'https://a.com/x y'],
+    ['no address after https', 'https://'],
+    ['a very long link', 'https://a.com/' + 'x'.repeat(500)],
+    ['a number instead of a link', 42],
+  ]) {
+    await check(`an event CANNOT be saved with ${why}`, () =>
+      assertFails(setDoc(evRef('pastor1', 'bad-link'), withLink(link))));
+  }
+  await check('an event CANNOT say hasPicture as text', () =>
+    assertFails(setDoc(evRef('pastor1', 'bad-flag'), { title: 'x', hasPicture: 'yes' })));
+  await check('a link can be added to an event later', () =>
+    assertSucceeds(updateDoc(evRef('pastor1', 'lk-pastor1'), { registerLink: 'https://example.org/register' })));
+  await check('a link can be taken off again', () =>
+    assertSucceeds(updateDoc(evRef('pastor1', 'lk-pastor1'), { registerLink: deleteField() })));
+  await check('member CANNOT put a link on an event', () =>
+    assertFails(updateDoc(evRef('member1', 'lk-admin1'), { registerLink: 'https://example.org/x' })));
+
+  const pic = (over = {}) => ({ data: 'AAAA', contentType: 'image/jpeg', updatedAt: serverTimestamp(), ...over });
+  const savePicture = (who, id, over = {}, event = { title: 'With picture', hasPicture: true }) => {
+    const db = ctxFor(who);
+    const batch = writeBatch(db);
+    if (event) batch.set(doc(db, `events/${id}`), event);
+    batch.set(doc(db, `event_pictures/${id}`), pic(over));
+    return batch.commit();
+  };
+  await check('pastor CAN save an event together with its picture', () =>
+    assertSucceeds(savePicture('pastor1', 'pic1')));
+  await check('admin CAN save an event together with its picture', () =>
+    assertSucceeds(savePicture('admin1', 'pic2')));
+  await check('a picture CANNOT be saved without its event', () =>
+    assertFails(savePicture('pastor1', 'orphan', {}, null)));
+  await check('elder CANNOT save a picture', () =>
+    assertFails(savePicture('elder1', 'pic3')));
+  await check('member CANNOT save a picture', () =>
+    assertFails(savePicture('member1', 'pic4')));
+  for (const [why, over] of [
+    ['one that is too big', { data: 'A'.repeat(700001) }],
+    ['an empty one', { data: '' }],
+    ['one that is not a JPEG', { contentType: 'image/svg+xml' }],
+    ['one with an extra field', { link: 'https://x.com' }],
+    ['one with a made-up time', { updatedAt: new Date('2020-01-01') }],
+  ]) {
+    await check(`CANNOT save ${why}`, () =>
+      assertFails(savePicture('pastor1', 'bad-pic', over)));
+  }
+  await check('CAN save one near the largest size', () =>
+    assertSucceeds(savePicture('pastor1', 'big-pic', { data: 'A'.repeat(700000) })));
+  await check('any signed-in member CAN read an event picture', () =>
+    assertSucceeds(getDoc(doc(ctxFor('member1'), 'event_pictures/pic1'))));
+  await check('someone signed out CANNOT read an event picture', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'event_pictures/pic1'))));
+  await check('member CANNOT delete a picture', () =>
+    assertFails(deleteDoc(doc(ctxFor('member1'), 'event_pictures/pic1'))));
+  await check('pastor CAN delete the event and its picture together', () => {
+    const db = ctxFor('pastor1');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'events/pic1'));
+    batch.delete(doc(db, 'event_pictures/pic1'));
+    return assertSucceeds(batch.commit());
+  });
+
   console.log('\n--- The month\'s theme on Home ---');
   const themeDoc = (uid, over = {}) => ({
     theme: 'Walking in faith', scripture: '', message: '', year: 2026, month: 12,

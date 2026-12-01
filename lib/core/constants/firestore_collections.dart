@@ -7,6 +7,7 @@ abstract final class FirestoreCollections {
   static const incomeForms = 'income_forms';
   static const attendance = 'attendance';
   static const events = 'events';
+  static const eventPictures = 'event_pictures';
   static const announcements = 'announcements';
   static const prayerRequests = 'prayer_requests';
   static const pledges = 'pledges';

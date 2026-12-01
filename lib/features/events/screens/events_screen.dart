@@ -8,6 +8,8 @@ import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../models/church_event.dart';
 import '../../../repositories/repository_providers.dart';
+import '../widgets/event_dialog.dart';
+import 'event_detail_screen.dart';
 
 class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
@@ -17,91 +19,59 @@ class EventsScreen extends ConsumerStatefulWidget {
 }
 
 class _EventsScreenState extends ConsumerState<EventsScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _locationController = TextEditingController();
-  DateTime _selectedDate = DateTime.now();
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _locationController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate(StateSetter setDialogState) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) {
-      setDialogState(() => _selectedDate = picked);
+  /// Saving can take a moment with a picture; say so, and say if it fails.
+  Future<void> _save(Future<void> Function() write, String done) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await write();
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content:
+              Text('Could not save the event. Nothing was saved. Please try again.')));
     }
   }
 
-  Future<void> _addEvent() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final event = ChurchEvent(
-      id: '',
-      title: _titleController.text.trim(),
-      date: _selectedDate,
-      location: _locationController.text.trim(),
-    );
-    await ref.read(eventsRepositoryProvider).add(event);
-
-    if (!mounted) return;
-    _titleController.clear();
-    _locationController.clear();
-    _selectedDate = DateTime.now();
-    Navigator.pop(context);
-  }
-
-  void _showAddDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add Event'),
-          content: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(labelText: 'Event Title'),
-                  validator: (val) =>
-                      (val == null || val.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(formatDate(_selectedDate)),
-                  trailing: const Icon(Icons.calendar_today),
-                  onTap: () => _pickDate(setDialogState),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _locationController,
-                  decoration:
-                      const InputDecoration(labelText: 'Location (optional)'),
-                ),
-              ],
+  Future<void> _showAddDialog() async {
+    final draft = await showEventDialog(context);
+    if (draft == null || !mounted) return;
+    await _save(
+      () => ref.read(eventsRepositoryProvider).addWithPicture(
+            ChurchEvent(
+              id: '',
+              title: draft.title,
+              date: draft.date,
+              location: draft.location,
+              registerLink: draft.registerLink,
             ),
+            picture: draft.picture,
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
-            ElevatedButton(onPressed: _addEvent, child: const Text('Save')),
-          ],
-        ),
-      ),
+      'Event added.',
     );
   }
+
+  Future<void> _edit(ChurchEvent event) async {
+    final draft = await showEventDialog(context, existing: event);
+    if (draft == null || !mounted) return;
+    await _save(
+      () => ref.read(eventsRepositoryProvider).change(
+            event.id,
+            ChurchEvent(
+              id: event.id,
+              title: draft.title,
+              date: draft.date,
+              location: draft.location,
+              registerLink: draft.registerLink,
+            ),
+            picture: draft.picture,
+            removePicture: draft.removePicture,
+          ),
+      'Event changed.',
+    );
+  }
+
+  void _open(ChurchEvent event) => Navigator.push(context,
+      MaterialPageRoute(builder: (_) => EventDetailScreen(event: event)));
 
   Future<void> _deleteEvent(String docId) async {
     if (!await confirmDelete(context, itemLabel: 'event')) return;
@@ -146,6 +116,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                       event: e,
                       isPast: false,
                       canEdit: canEdit,
+                      onOpen: () => _open(e),
+                      onEdit: () => _edit(e),
                       onDelete: () => _deleteEvent(e.id),
                     )),
               if (past.isNotEmpty) ...[
@@ -161,6 +133,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                       event: e,
                       isPast: true,
                       canEdit: canEdit,
+                      onOpen: () => _open(e),
+                      onEdit: () => _edit(e),
                       onDelete: () => _deleteEvent(e.id),
                     )),
               ],
@@ -190,12 +164,16 @@ class _EventCard extends StatelessWidget {
     required this.event,
     required this.isPast,
     required this.canEdit,
+    required this.onOpen,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final ChurchEvent event;
   final bool isPast;
   final bool canEdit;
+  final VoidCallback onOpen;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -206,7 +184,11 @@ class _EventCard extends StatelessWidget {
       opacity: isPast ? 0.6 : 1,
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Padding(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('event-${event.id}'),
+          onTap: onOpen,
+          child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,6 +225,15 @@ class _EventCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(formatDate(event.date),
                         style: Theme.of(context).textTheme.bodySmall),
+                    if (event.hasPicture || event.registerLink.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 10, children: [
+                        if (event.hasPicture)
+                          const _Tag(Icons.image_outlined, 'Picture'),
+                        if (event.registerLink.isNotEmpty)
+                          const _Tag(Icons.how_to_reg_outlined, 'Register'),
+                      ]),
+                    ],
                     if (event.location.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Row(
@@ -261,16 +252,43 @@ class _EventCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (canEdit)
+              if (canEdit) ...[
+                IconButton(
+                  key: Key('edit-event-${event.id}'),
+                  tooltip: 'Change',
+                  icon: const Icon(Icons.edit_outlined,
+                      color: AppColors.primary, size: 20),
+                  onPressed: onEdit,
+                ),
                 IconButton(
                   tooltip: 'Delete',
                   icon: const Icon(Icons.delete, color: AppColors.primaryLight, size: 20),
                   onPressed: onDelete,
                 ),
+              ],
             ],
+          ),
           ),
         ),
       ),
     );
   }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.goldInk),
+          const SizedBox(width: 3),
+          Text(label,
+              style: const TextStyle(fontSize: 12, color: AppColors.goldInk)),
+        ],
+      );
 }
