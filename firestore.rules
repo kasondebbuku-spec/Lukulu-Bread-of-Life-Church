@@ -427,6 +427,26 @@ service cloud.firestore {
       allow create, update: if isAdmin() && validGivingDetails(request.resource.data);
     }
 
+    // The month's theme on Home: the Pastor, the Secretariat or the Admin.
+    function validMonthlyTheme(d) {
+      return d.keys().hasOnly(['theme', 'scripture', 'message', 'year', 'month',
+               'updatedByUid', 'updatedByName', 'updatedAt'])
+        && d.keys().hasAll(['theme', 'year', 'month', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && d.theme is string && d.theme.size() > 0 && d.theme.size() <= 150
+        && d.get('scripture', '') is string && d.get('scripture', '').size() <= 150
+        && d.get('message', '') is string && d.get('message', '').size() <= 800
+        && d.year is int && d.year >= 2024 && d.year <= 2100
+        && d.month is int && d.month >= 1 && d.month <= 12
+        && d.updatedByName is string && d.updatedByName.size() <= 100
+        && d.updatedByUid == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+    match /church_settings/monthly_theme {
+      allow read: if isSignedIn();
+      allow create, update: if (isAdmin() || isSecretariat() || hasRole('pastor'))
+        && validMonthlyTheme(request.resource.data);
+    }
+
     // Events are public to every signed-in member; only certain roles edit them.
     match /events/{id} {
       allow read: if isSignedIn();

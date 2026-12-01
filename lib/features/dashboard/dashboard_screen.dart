@@ -23,6 +23,7 @@ import '../prayer/screens/prayer_screen.dart';
 import 'widgets/daily_verse_card.dart';
 import 'widgets/dashboard_header.dart';
 import 'widgets/hero_banner.dart';
+import 'widgets/monthly_theme_card.dart';
 import 'widgets/pending_role_banner.dart';
 import '../account/widgets/add_phone_banner.dart';
 import 'widgets/pledge_reminder_banner.dart';
@@ -77,6 +78,7 @@ class DashboardScreen extends ConsumerWidget {
                     role: role,
                     onLogout: () => ref.read(signOutProvider)(),
                   ),
+                  const MonthlyThemeCard(),
                   const PendingRoleBanner(),
                   const AddPhoneBanner(),
                   const PledgeReminderBanner(),

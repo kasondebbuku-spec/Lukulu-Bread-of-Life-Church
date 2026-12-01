@@ -163,6 +163,12 @@ class UserAccess {
   /// Only the Pastor chooses which prayer requests to share.
   bool get canSharePrayers => roles.contains(UserRole.pastor);
 
+  /// Who types in the month's theme shown on Home. Mirrors firestore.rules.
+  bool get canSetMonthlyTheme =>
+      roles.contains(UserRole.pastor) ||
+      roles.contains(UserRole.secretariat) ||
+      roles.contains(UserRole.admin);
+
   /// Which of the Pastor's shared prayer requests this person may read.
   /// Mirrors `sharedPrayerForMe` in firestore.rules.
   Set<PrayerShare> get readablePrayerShares => {

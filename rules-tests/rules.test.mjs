@@ -189,6 +189,38 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- The month\'s theme on Home ---');
+  const themeDoc = (uid, over = {}) => ({
+    theme: 'Walking in faith', scripture: '', message: '', year: 2026, month: 12,
+    updatedByUid: uid, updatedByName: 'Someone', updatedAt: serverTimestamp(), ...over,
+  });
+  const themeRef = (uid) => doc(ctxFor(uid), 'church_settings/monthly_theme');
+  for (const who of ['member1', 'elder1', 'finance1', 'hospitality1', 'oversight1']) {
+    await check(`${who} CANNOT set the theme`, () =>
+      assertFails(setDoc(themeRef(who), themeDoc(who))));
+  }
+  for (const who of ['pastor1', 'secretariat1', 'admin1']) {
+    await check(`${who} CAN set the theme`, () =>
+      assertSucceeds(setDoc(themeRef(who), themeDoc(who))));
+  }
+  await check('member CAN read the theme', () =>
+    assertSucceeds(getDoc(themeRef('member1'))));
+  await check('someone signed out CANNOT read the theme', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'church_settings/monthly_theme'))));
+  for (const [why, over] of [
+    ['with no theme', { theme: '' }],
+    ['with a very long theme', { theme: 'x'.repeat(151) }],
+    ['with a very long message', { message: 'x'.repeat(801) }],
+    ['for month 13', { month: 13 }],
+    ['with the month as words', { month: 'December' }],
+    ['under another person\'s id', { updatedByUid: 'admin1' }],
+    ['with an extra field', { picture: 'x' }],
+  ]) {
+    await check(`pastor CANNOT save the theme ${why}`, () =>
+      assertFails(setDoc(themeRef('pastor1'), themeDoc('pastor1', over))));
+  }
+  await check('member CANNOT delete the theme', () => assertFails(deleteDoc(themeRef('member1'))));
+
   console.log('\n--- The church giving account ---');
   const account = (uid, over = {}) => ({
     bankName: 'Example Bank', accountName: 'Example Church', accountNumber: '0000000000000',

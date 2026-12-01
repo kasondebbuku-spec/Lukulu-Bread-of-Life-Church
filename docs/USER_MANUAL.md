@@ -169,6 +169,12 @@ Notes:
 
 Home greets you by name and shows:
 
+- **This month's theme** at the top, with its verse or message if given. The
+  **Pastor, Secretariat or Admin** sets it: tap **Add the theme for** the month
+  (or the **pencil** to change it), type the theme, and optionally a scripture
+  reference and a verse or message. It shows only during its own month; at the
+  start of a new month they are asked for the new one, and others see no old
+  theme. (December 2026's theme came with the app.)
 - **Notification bell** (top right, beside your initial): a number on the bell is how
   many announcements and events were posted since you last looked. Tap it to see them
   (the new ones are highlighted); tap an item to open that section. Opening the bell
