@@ -174,7 +174,8 @@ Home greets you by name and shows:
   (or the **pencil** to change it), type the theme, and optionally a scripture
   reference and a verse or message. It shows only during its own month; at the
   start of a new month they are asked for the new one, and others see no old
-  theme. (December 2026's theme came with the app.)
+  theme. (December 2026 shows the church's own poster, which came with the app;
+  tap it to see it full screen and pinch to zoom.)
 - **Notification bell** (top right, beside your initial): a number on the bell is how
   many announcements and events were posted since you last looked. Tap it to see them
   (the new ones are highlighted); tap an item to open that section. Opening the bell
@@ -187,7 +188,10 @@ Home greets you by name and shows:
   **Join WhatsApp**.
 - **Upcoming Events:** the next three events (tap **View all** for the full list).
 - **Quick Access:** shortcut tiles to the sections you use most.
-- **Daily Verse:** a new Bible verse each day.
+- **Daily Verse:** a new Bible verse each day. In December 2026 all 31 follow the
+  theme (thanksgiving, rain, harvest and plenty). A later month's theme verses
+  are added to the app when its theme is sent to the developer; until then the
+  general verses are shown.
 - **Overview:** live counts (members, last attendance, this month's giving if you
   may see it, announcements, prayer requests).
 

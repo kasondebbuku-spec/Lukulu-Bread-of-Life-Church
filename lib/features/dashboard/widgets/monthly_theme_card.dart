@@ -46,6 +46,15 @@ class MonthlyThemeCard extends ConsumerWidget {
       );
     }
 
+    // The church's own poster is shown as it is, with nothing drawn over it.
+    if (current.posterAsset.isNotEmpty) return _Poster(current);
+
+    return _words(context, current, now, canSet);
+  }
+
+  /// The theme set out in the app's own lettering.
+  static Widget _words(BuildContext context, MonthlyTheme current, DateTime now,
+      bool canSet) {
     const light = Colors.white;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -115,6 +124,87 @@ class MonthlyThemeCard extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole poster, never cropped. Tapping it fills the screen, where it can
+/// be pinched to read the small print.
+class _Poster extends StatelessWidget {
+  const _Poster(this.theme);
+
+  final MonthlyTheme theme;
+
+  /// The poster's own width and height.
+  static const _shape = 720 / 894;
+
+  String get _spoken => [
+        'Theme for ${theme.monthLabel}: ${theme.theme}',
+        if (theme.message.isNotEmpty) theme.message,
+        if (theme.scripture.isNotEmpty) theme.scripture,
+      ].join('. ');
+
+  Widget _image() => Image.asset(
+        theme.posterAsset,
+        fit: BoxFit.contain,
+        // If the picture cannot be loaded, the words are still shown.
+        errorBuilder: (context, _, __) => SingleChildScrollView(
+            child: MonthlyThemeCard._words(
+                context, theme, DateTime(theme.year, theme.month), false)),
+      );
+
+  void _open(BuildContext context) => showDialog<void>(
+        context: context,
+        builder: (context) => Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  maxScale: 5,
+                  child: Center(child: _image()),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton.filled(
+                  key: const Key('close-poster'),
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Semantics(
+            label: _spoken,
+            button: true,
+            image: true,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: _shape,
+                child: InkWell(
+                  key: const Key('theme-poster'),
+                  onTap: () => _open(context),
+                  child: _image(),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

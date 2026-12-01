@@ -10,6 +10,7 @@ class MonthlyTheme {
     this.message = '',
     this.updatedByName = '',
     this.updatedAt,
+    this.posterAsset = '',
   });
 
   final String theme;
@@ -26,6 +27,10 @@ class MonthlyTheme {
   final String updatedByName;
   final DateTime? updatedAt;
 
+  /// The church's poster for a theme that came with the app, shown as it is
+  /// instead of the words. Empty for a theme typed into the app.
+  final String posterAsset;
+
   /// Themes that came with the app, so a month shows even before anyone has
   /// typed it in. One saved in the app for the same month replaces it.
   static const builtIn = [
@@ -37,6 +42,7 @@ class MonthlyTheme {
           '"While the earth remains, seed time and harvest, cold and heat, winter and summer, and day and night, shall not cease."',
       year: 2026,
       month: 12,
+      posterAsset: 'assets/images/theme_2026_12.jpg',
     ),
   ];
 

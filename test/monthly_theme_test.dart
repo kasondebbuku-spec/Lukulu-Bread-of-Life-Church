@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,12 +170,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('December shows the words of the poster with nothing saved, even '
-        'offline, and fits a phone', (tester) async {
+    testWidgets('December shows the church poster itself, even offline',
+        (tester) async {
       await pump(tester, stream: Stream.error(StateError('offline')));
-      expect(find.text('Thanking God for Abundance of Rain'), findsOneWidget);
-      expect(find.text('Genesis 8:22'), findsOneWidget);
+      final image = tester.widget<Image>(find.descendant(
+          of: find.byKey(const Key('theme-poster')),
+          matching: find.byType(Image)));
+      expect((image.image as AssetImage).assetName,
+          'assets/images/theme_2026_12.jpg');
+      expect(image.fit, BoxFit.contain, reason: 'never cropped');
+      // Its own shape, on a phone 390 wide, with no words drawn over it.
+      final size = tester.getSize(find.byKey(const Key('theme-poster')));
+      expect(size.width / size.height, closeTo(720 / 894, 0.001));
+      expect(find.byType(Text), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    test('the poster is in the app', () async {
+      expect(File('assets/images/theme_2026_12.jpg').existsSync(), isTrue);
+      expect(File('pubspec.yaml').readAsStringSync(),
+          contains('assets/images/theme_2026_12.jpg'));
+    });
+
+    testWidgets('tapping the poster fills the screen, and it closes',
+        (tester) async {
+      await pump(tester, theme: null);
+      await tester.tap(find.byKey(const Key('theme-poster')));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await tester.tap(find.byKey(const Key('close-poster')));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+    });
+
+    testWidgets('a theme typed in for December takes the place of the poster',
+        (tester) async {
+      await pump(tester);
+      expect(find.byKey(const Key('theme-poster')), findsNothing);
+      expect(find.text('A season of thanksgiving'), findsOneWidget);
     });
   });
 
