@@ -239,15 +239,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
-  /// The month's poster across the top, before anyone has signed in.
-  Widget _loginPoster() {
-    final theme = ref.watch(loginPosterProvider);
-    if (theme == null) return const SizedBox.shrink();
-    return ThemePoster(theme: theme, maxHeight: 300);
-  }
-
   @override
   Widget build(BuildContext context) {
+    // The month's poster, behind the form where the purple would be.
+    final poster = ref.watch(loginPosterProvider);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -261,22 +256,43 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ],
           ),
         ),
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (poster != null) Positioned.fill(child: ThemeBackdrop(theme: poster)),
+            LayoutBuilder(builder: (context, box) {
+          final onPoster = poster != null;
+          final wide = box.maxWidth > box.maxHeight;
+          return SingleChildScrollView(
             child: ConstrainedBox(
               // Centred when the page is short, scrolling when it is long.
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: onPoster && !wide
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
                 children: [
-                  _loginPoster(),
+                  // On a phone the form starts below the poster's headline.
+                  if (onPoster && !wide)
+                    SizedBox(
+                        height: box.maxHeight * 0.4 < 340
+                            ? box.maxHeight * 0.4
+                            : 340),
                   Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: ConstrainedBox(
+                    padding: EdgeInsets.fromLTRB(
+                        24, 24, onPoster && wide ? 56 : 24, 24),
+                    child: Align(
+                      // On a wide screen the form leaves the poster's headline clear.
+                      alignment: onPoster && wide
+                          ? Alignment.centerRight
+                          : Alignment.center,
+                      child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The poster carries the church's mark, so these give way to it.
+                  if (!onPoster) ...[
                   Image.asset(
                     'assets/images/bol_logo.png',
                     height: 120,
@@ -297,6 +313,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                   ),
                   const SizedBox(height: 28),
+                  ],
                   Card(
                     elevation: 12,
                     child: Padding(
@@ -501,10 +518,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               ),
             ),
           ),
+          ),
                 ],
               ),
             ),
-          ),
+          );
+            }),
+          ],
         ),
       ),
     );

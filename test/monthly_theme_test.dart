@@ -309,48 +309,76 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('December shows the poster above the form, edge to edge',
+    final december = DateTime(2026, 12, 9);
+    final backdrop = find.byKey(const Key('login-poster'));
+    // The poster itself, as opposed to its blurred copy.
+    final whole = find.descendant(
+        of: find.byKey(const Key('login-poster')),
+        matching: find.byType(AspectRatio));
+
+    testWidgets('in December the poster fills the page behind the form',
         (tester) async {
-      await pumpLogin(tester, DateTime(2026, 12, 9));
-      final box = find.byKey(const Key('theme-poster'));
-      expect(box, findsOneWidget);
-      expect(tester.getTopLeft(box).dx, 0);
-      expect(tester.getTopRight(box).dx, 500);
-      expect(tester.getTopLeft(box).dy, 0, reason: 'at the very top');
-      // The form is still on screen below it.
+      await pumpLogin(tester, december);
+      expect(backdrop, findsOneWidget);
+      expect(tester.getSize(backdrop), const Size(500, 1000),
+          reason: 'where the purple was, edge to edge');
+      // Whole, at its own shape, across the top of a phone screen.
+      expect(tester.getTopLeft(whole), Offset.zero);
+      expect(tester.getSize(whole).width, 500);
+      expect(tester.getSize(whole).width / tester.getSize(whole).height,
+          closeTo(720 / 894, 0.001));
+      // The form is in front of it, and the purple is gone.
       expect(find.text('Welcome Back'), findsOneWidget);
-      expect(tester.getBottomLeft(find.text('Welcome Back')).dy, lessThan(1000));
+      expect(tester.getTopLeft(find.byType(Card).first).dy,
+          lessThan(tester.getSize(whole).height));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sign-up shows it too', (tester) async {
-      await pumpLogin(tester, DateTime(2026, 12, 9));
+    testWidgets('the poster carries the church mark, so the logo gives way',
+        (tester) async {
+      await pumpLogin(tester, december);
+      expect(find.text('Lukulu Branch'), findsNothing);
+      await pumpLogin(tester, DateTime(2027, 2, 9));
+      expect(find.text('Lukulu Branch'), findsOneWidget);
+    });
+
+    testWidgets('sign-up keeps the poster behind it', (tester) async {
+      await pumpLogin(tester, december);
       await tester.ensureVisible(find.text('Need an account? Sign up'));
       await tester.tap(find.text('Need an account? Sign up'));
       await tester.pumpAndSettle();
       expect(find.text('Create Account'), findsOneWidget);
-      expect(find.byKey(const Key('theme-poster')), findsOneWidget);
+      expect(backdrop, findsOneWidget);
     });
 
-    testWidgets('tapping it fills the screen', (tester) async {
-      await pumpLogin(tester, DateTime(2026, 12, 9));
-      await tester.tap(find.byKey(const Key('theme-poster')));
-      await tester.pumpAndSettle();
-      expect(find.byType(InteractiveViewer), findsOneWidget);
+    testWidgets('on a wide screen the form leaves the headline clear',
+        (tester) async {
+      await pumpLogin(tester, december, size: const Size(1400, 900));
+      expect(tester.getSize(backdrop), const Size(1400, 900));
+      final poster = tester.getRect(whole);
+      expect(poster.height, 900);
+      expect(poster.center.dx, 700);
+      final card = tester.getRect(find.byType(Card).first);
+      expect(card.left, greaterThan(poster.center.dx));
+      // Only the poster's right-hand edge, which has no writing, is covered.
+      expect(poster.right - card.left, lessThan(200));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a month without a poster shows nothing extra', (tester) async {
+    testWidgets('a month without a poster keeps the purple page',
+        (tester) async {
       await pumpLogin(tester, DateTime(2027, 2, 9));
-      expect(find.byKey(const Key('theme-poster')), findsNothing);
+      expect(backdrop, findsNothing);
       expect(find.text('Welcome Back'), findsOneWidget);
     });
 
-    testWidgets('fits a small phone and a wide screen without overflow',
+    testWidgets('fits a small phone, a tablet and a wide screen',
         (tester) async {
-      for (final size in const [Size(360, 640), Size(1400, 900)]) {
-        await pumpLogin(tester, DateTime(2026, 12, 9), size: size);
+      for (final size in const [Size(360, 640), Size(800, 1100), Size(1400, 900)]) {
+        await pumpLogin(tester, december, size: size);
         expect(tester.takeException(), isNull, reason: '$size');
-        expect(find.byKey(const Key('theme-poster')), findsOneWidget);
+        expect(backdrop, findsOneWidget);
+        expect(find.text('Welcome Back'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });

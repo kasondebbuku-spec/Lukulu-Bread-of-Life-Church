@@ -116,3 +116,42 @@ class ThemePoster extends StatelessWidget {
     );
   }
 }
+
+/// The poster filling a whole page from behind, for a form that sits in front of
+/// it. The poster is whole and unchanged: at the top on a tall phone screen, in
+/// the middle on a wide one, with a soft blur of its own colours filling the rest.
+class ThemeBackdrop extends StatelessWidget {
+  const ThemeBackdrop({super.key, required this.theme});
+
+  final MonthlyTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget image(BoxFit fit) => Image.asset(theme.posterAsset,
+        fit: fit, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    return Semantics(
+      label: 'Theme for ${theme.monthLabel}: ${theme.theme}. ${theme.scripture}',
+      image: true,
+      child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth > box.maxHeight;
+        return Stack(
+          key: const Key('login-poster'),
+          fit: StackFit.expand,
+          children: [
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 28, sigmaY: 28, tileMode: TileMode.mirror),
+              child: image(BoxFit.cover),
+            ),
+            const ColoredBox(color: Color(0x59000000)),
+            Align(
+              alignment: wide ? Alignment.center : Alignment.topCenter,
+              child: AspectRatio(
+                  aspectRatio: ThemePoster.shape, child: image(BoxFit.contain)),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
