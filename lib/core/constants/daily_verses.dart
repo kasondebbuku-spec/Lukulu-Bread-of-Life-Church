@@ -3,6 +3,60 @@ class DailyVerse {
 
   final String text;
   final String reference;
+
+  static const maxTextLength = 400;
+  static const maxReferenceLength = 60;
+
+  /// A month has at most this many days, so more verses could never be used.
+  static const maxPerMonth = 31;
+
+  /// Verses typed one to a line, each as the verse, a dash, then where it is
+  /// written: `The LORD is my shepherd; I shall not want. - Psalm 23:1`. A short
+  /// dash or a long one both work, and blank lines are ignored. [problem] says
+  /// what to fix, naming the line, when anything is wrong.
+  static ({List<DailyVerse> verses, String? problem}) parseLines(String input) {
+    final split = RegExp(r'^(.+)\s+[\u2014\u2013-]\s+(.+)$');
+    final verses = <DailyVerse>[];
+    final lines = input.split(RegExp(r'\r?\n'));
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty) continue;
+      final m = split.firstMatch(line);
+      final text = m?.group(1)!.trim() ?? '';
+      final reference = m?.group(2)!.trim() ?? '';
+      if (text.isEmpty || reference.isEmpty) {
+        return (
+          verses: const <DailyVerse>[],
+          problem: 'Line ${i + 1} needs a dash and where the verse is written, '
+              'like: The LORD is my shepherd. - Psalm 23:1',
+        );
+      }
+      if (text.length > maxTextLength) {
+        return (
+          verses: const <DailyVerse>[],
+          problem: 'Line ${i + 1} is too long (most is $maxTextLength letters)',
+        );
+      }
+      if (reference.length > maxReferenceLength) {
+        return (
+          verses: const <DailyVerse>[],
+          problem: 'Line ${i + 1}: where the verse is written is too long',
+        );
+      }
+      verses.add(DailyVerse(text, reference));
+    }
+    if (verses.length > maxPerMonth) {
+      return (
+        verses: const <DailyVerse>[],
+        problem: 'A month has at most $maxPerMonth verses (this has ${verses.length})',
+      );
+    }
+    return (verses: verses, problem: null);
+  }
+
+  /// The form [parseLines] reads back.
+  static String toLines(List<DailyVerse> verses) =>
+      verses.map((v) => '${v.text} - ${v.reference}').join('\n');
 }
 
 /// Public-domain (KJV) verses rotated one per calendar day.
@@ -154,9 +208,11 @@ const _december2026 = [
 /// Months whose verses follow the church's theme, keyed `year * 100 + month`.
 const themedVerses = {202612: _december2026};
 
-/// The month's theme verse for [date] when it has them; otherwise the general
-/// verses, one a day in turn.
-DailyVerse verseForDate(DateTime date) {
+/// The month's verse for [date], in this order: the verses typed into the app
+/// for that month's theme ([typed], one for each day in turn), the ones that
+/// came with the app for the month, then the general verses, one a day in turn.
+DailyVerse verseForDate(DateTime date, {List<DailyVerse> typed = const []}) {
+  if (typed.isNotEmpty) return typed[(date.day - 1) % typed.length];
   final themed = themedVerses[date.year * 100 + date.month];
   if (themed != null) return themed[(date.day - 1) % themed.length];
   final dayOfYear = date.difference(DateTime(date.year)).inDays;

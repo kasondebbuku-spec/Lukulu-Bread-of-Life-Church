@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:church_cms/core/constants/daily_verses.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:church_cms/core/providers/current_user_provider.dart';
@@ -241,6 +242,58 @@ void main() {
     });
   });
 
+  group('what is saved', () {
+    test('keeps the verses, in order', () {
+      const theme = MonthlyTheme(
+        theme: 'Hope',
+        year: 2027,
+        month: 2,
+        verses: [DailyVerse('One.', 'A 1:1'), DailyVerse('Two.', 'B 2:2')],
+      );
+      final map = theme.toContentMap();
+      expect(map['verses'], [
+        {'text': 'One.', 'reference': 'A 1:1'},
+        {'text': 'Two.', 'reference': 'B 2:2'}
+      ]);
+      final back = MonthlyTheme.fromMap(map)!;
+      expect(back.verses.map((v) => v.text), ['One.', 'Two.']);
+    });
+
+    test('Home takes verses only from the theme saved for this month', () {
+      const feb = MonthlyTheme(
+        theme: 'Hope',
+        year: 2027,
+        month: 2,
+        verses: [DailyVerse('One.', 'A 1:1')],
+      );
+      expect(MonthlyTheme.versesOn(DateTime(2027, 2, 14), feb), feb.verses);
+      expect(MonthlyTheme.versesOn(DateTime(2027, 3, 1), feb), isEmpty);
+      expect(MonthlyTheme.versesOn(DateTime(2028, 2, 1), feb), isEmpty);
+      expect(MonthlyTheme.versesOn(DateTime(2027, 2, 14), null), isEmpty);
+    });
+
+    test('a theme saved before verses existed has none', () {
+      final back = MonthlyTheme.fromMap(
+          {'theme': 'Hope', 'year': 2027, 'month': 2})!;
+      expect(back.verses, isEmpty);
+    });
+
+    test('anything that is not a verse is left out', () {
+      final back = MonthlyTheme.fromMap({
+        'theme': 'Hope',
+        'year': 2027,
+        'month': 2,
+        'verses': [
+          {'text': 'Good.', 'reference': 'A 1:1'},
+          {'text': '', 'reference': 'B 2:2'},
+          {'text': 5, 'reference': 'C 3:3'},
+          'nonsense',
+        ],
+      })!;
+      expect(back.verses.map((v) => v.text), ['Good.']);
+    });
+  });
+
   group('entering it', () {
     testWidgets('needs the theme, and saves it for this month', (tester) async {
       await pump(tester,
@@ -267,6 +320,71 @@ void main() {
       expect((theme.year, theme.month), (2027, 2));
       expect((uid, name), ('u1', 'Maureen Mwaba'));
       expect(find.text('Theme saved.'), findsOneWidget);
+    });
+
+    testWidgets('saves the month\'s daily verses typed one to a line',
+        (tester) async {
+      await pump(tester,
+          theme: null,
+          role: UserRole.pastor,
+          now: DateTime(2027, 2, 1));
+      await tester.tap(find.byKey(const Key('add-theme')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('theme-title')), 'Hope');
+      await tester.enterText(find.byKey(const Key('theme-verses')),
+          'The LORD is my shepherd; I shall not want. - Psalm 23:1\n'
+          'Rejoice evermore. - 1 Thessalonians 5:16');
+      await tester.tap(find.byKey(const Key('save-theme')));
+      await tester.pumpAndSettle();
+      final theme = repository.saved.single.$1;
+      expect(theme.verses.map((v) => v.reference),
+          ['Psalm 23:1', '1 Thessalonians 5:16']);
+      expect(theme.verses.first.text, 'The LORD is my shepherd; I shall not want.');
+    });
+
+    testWidgets('a verse line with no reference stops the save and says which',
+        (tester) async {
+      await pump(tester,
+          theme: null,
+          role: UserRole.secretariat,
+          now: DateTime(2027, 2, 1));
+      await tester.tap(find.byKey(const Key('add-theme')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('theme-title')), 'Hope');
+      await tester.enterText(find.byKey(const Key('theme-verses')),
+          'Fine verse. - John 1:1\nno reference here');
+      await tester.tap(find.byKey(const Key('save-theme')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Line 2 needs a dash'), findsOneWidget);
+      expect(repository.saved, isEmpty);
+    });
+
+    testWidgets('with no verses typed, it still saves, with none', (tester) async {
+      await pump(tester,
+          theme: null,
+          role: UserRole.admin,
+          now: DateTime(2027, 2, 1));
+      await tester.tap(find.byKey(const Key('add-theme')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('theme-title')), 'Hope');
+      await tester.tap(find.byKey(const Key('save-theme')));
+      await tester.pumpAndSettle();
+      expect(repository.saved.single.$1.verses, isEmpty);
+    });
+
+    testWidgets('the pencil brings back the verses already saved', (tester) async {
+      await pump(
+          tester,
+          theme: const MonthlyTheme(
+              theme: 'A season of thanksgiving',
+              year: 2026,
+              month: 12,
+              verses: [DailyVerse('Give thanks.', 'Psalm 107:1')]),
+          role: UserRole.admin);
+      await tester.tap(find.byKey(const Key('edit-theme')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Give thanks. - Psalm 107:1'),
+          findsOneWidget);
     });
 
     testWidgets('the pencil opens it with what is there', (tester) async {

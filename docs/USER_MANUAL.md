@@ -172,7 +172,8 @@ Home greets you by name and shows:
 - **This month's theme** at the top, with its verse or message if given. The
   **Pastor, Secretariat or Admin** sets it: tap **Add the theme for** the month
   (or the **pencil** to change it), type the theme, and optionally a scripture
-  reference and a verse or message. It shows only during its own month; at the
+  reference, a verse or message, and **Daily verses for the month** (see *Daily
+  Verse* below). It shows only during its own month; at the
   start of a new month they are asked for the new one, and others see no old
   theme. (December 2026 shows the church's own poster, which came with the app;
   tap it to see it full screen and pinch to zoom.)
@@ -188,10 +189,14 @@ Home greets you by name and shows:
   **Join WhatsApp**.
 - **Upcoming Events:** the next three events (tap **View all** for the full list).
 - **Quick Access:** shortcut tiles to the sections you use most.
-- **Daily Verse:** a new Bible verse each day. In December 2026 all 31 follow the
-  theme (thanksgiving, rain, harvest and plenty). A later month's theme verses
-  are added to the app when its theme is sent to the developer; until then the
-  general verses are shown.
+- **Daily Verse:** a new Bible verse each day. The verses follow the month's theme:
+  when the Pastor, Secretariat or Admin saves the theme, they can type the month's
+  verses in the **Daily verses for the month** box, one on each line, then a dash and
+  where it is written (for example *The LORD is my shepherd; I shall not want. -
+  Psalm 23:1*). Home shows them one a day, in that order, with no update to the app.
+  If the box is left empty, or no theme is saved, the general verses are shown.
+  (December 2026's 31 verses, on thanksgiving, rain, harvest and plenty, came with
+  the app.)
 - **Overview:** live counts (members, last attendance, this month's giving if you
   may see it, announcements, prayer requests).
 

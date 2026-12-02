@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/daily_verses.dart';
 import '../../../core/providers/current_user_provider.dart';
 import '../../../core/providers/display_name_provider.dart';
 import '../../../core/providers/monthly_theme_providers.dart';
@@ -43,6 +44,8 @@ class _MonthlyThemeDialogState extends ConsumerState<_MonthlyThemeDialog> {
       TextEditingController(text: widget.existing?.scripture ?? '');
   late final _message =
       TextEditingController(text: widget.existing?.message ?? '');
+  late final _verses = TextEditingController(
+      text: DailyVerse.toLines(widget.existing?.verses ?? const []));
   bool _saving = false;
   String? _problem;
 
@@ -51,6 +54,7 @@ class _MonthlyThemeDialogState extends ConsumerState<_MonthlyThemeDialog> {
     _theme.dispose();
     _scripture.dispose();
     _message.dispose();
+    _verses.dispose();
     super.dispose();
   }
 
@@ -68,6 +72,7 @@ class _MonthlyThemeDialogState extends ConsumerState<_MonthlyThemeDialog> {
               theme: _theme.text.trim(),
               scripture: _scripture.text.trim(),
               message: _message.text.trim(),
+              verses: DailyVerse.parseLines(_verses.text).verses,
               year: widget.month.year,
               month: widget.month.month,
             ),
@@ -135,6 +140,26 @@ class _MonthlyThemeDialogState extends ConsumerState<_MonthlyThemeDialog> {
                   decoration: const InputDecoration(
                       labelText: 'Verse or message (optional)',
                       alignLabelWithHint: true),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('theme-verses'),
+                  controller: _verses,
+                  minLines: 4,
+                  maxLines: 10,
+                  keyboardType: TextInputType.multiline,
+                  decoration: const InputDecoration(
+                    labelText: 'Daily verses for the month (optional)',
+                    alignLabelWithHint: true,
+                    helperMaxLines: 6,
+                    helperText: 'One verse on each line, then a dash and where it is '
+                        'written. For example:\n'
+                        'The LORD is my shepherd; I shall not want. - Psalm 23:1\n'
+                        'Home shows them one a day, in this order, and starts again '
+                        'from the top if there are fewer than the days in the month. '
+                        'With none, the general verses show.',
+                  ),
+                  validator: (v) => DailyVerse.parseLines(v ?? '').problem,
                 ),
                 if (_problem != null) ...[
                   const SizedBox(height: 12),

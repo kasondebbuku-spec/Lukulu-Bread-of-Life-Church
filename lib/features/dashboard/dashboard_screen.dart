@@ -5,9 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/daily_verses.dart';
 import '../../core/constants/social_links.dart';
 import '../../core/providers/display_name_provider.dart';
+import '../../core/providers/monthly_theme_providers.dart';
 import '../../core/providers/push_providers.dart';
 import '../../core/providers/user_role_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/monthly_theme.dart';
 import '../../core/utils/currency_format.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/greeting.dart';
@@ -51,6 +53,9 @@ class DashboardScreen extends ConsumerWidget {
     );
     final now = ref.watch(dashboardClockProvider).value ?? DateTime.now();
     final firstName = userName.split(' ').first;
+    // Verses typed in with this month's theme come first.
+    final typedVerses = MonthlyTheme.versesOn(
+        now, ref.watch(monthlyThemeProvider).valueOrNull);
 
     void openScreen(Widget screen) =>
         Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -59,7 +64,7 @@ class DashboardScreen extends ConsumerWidget {
       UpcomingEventsCard(
           events: upcoming, onViewAll: () => openScreen(const EventsScreen())),
       QuickAccessCard(items: _quickAccess(context, role, openScreen)),
-      DailyVerseCard(verse: verseForDate(now)),
+      DailyVerseCard(verse: verseForDate(now, typed: typedVerses)),
     ];
 
     return Scaffold(

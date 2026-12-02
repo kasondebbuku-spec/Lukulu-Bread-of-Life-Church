@@ -3,6 +3,72 @@ import 'package:church_cms/core/constants/daily_verses.dart';
 import 'package:church_cms/core/utils/greeting.dart';
 
 void main() {
+  group('verses typed in with a theme', () {
+    const typed = [
+      DailyVerse('First verse.', 'Psalm 1:1'),
+      DailyVerse('Second verse.', 'Psalm 2:2'),
+      DailyVerse('Third verse.', 'Psalm 3:3'),
+    ];
+
+    test('are shown one a day in order, and start again from the top', () {
+      expect(verseForDate(DateTime(2027, 2, 1), typed: typed), typed[0]);
+      expect(verseForDate(DateTime(2027, 2, 2), typed: typed), typed[1]);
+      expect(verseForDate(DateTime(2027, 2, 3), typed: typed), typed[2]);
+      expect(verseForDate(DateTime(2027, 2, 4), typed: typed), typed[0]);
+    });
+
+    test('come before the verses that came with the app', () {
+      expect(verseForDate(DateTime(2026, 12, 5), typed: typed), typed[1]);
+    });
+
+    test('with none, the month keeps its own or the general verses', () {
+      expect(verseForDate(DateTime(2026, 12, 1)), themedVerses[202612]![0]);
+      expect(dailyVerses, contains(verseForDate(DateTime(2027, 2, 1))));
+    });
+
+    test('are read one to a line, with a short or long dash', () {
+      final r = DailyVerse.parseLines(
+          'The LORD is my shepherd; I shall not want. - Psalm 23:1\n'
+          '\n'
+          'Rejoice evermore. \u2014 1 Thessalonians 5:16-18\r\n'
+          '  Trust in the LORD \u2013 Proverbs 3:5  ');
+      expect(r.problem, isNull);
+      expect(r.verses.map((v) => v.reference),
+          ['Psalm 23:1', '1 Thessalonians 5:16-18', 'Proverbs 3:5']);
+      expect(r.verses[0].text, 'The LORD is my shepherd; I shall not want.');
+    });
+
+    test('a dash inside the verse stays in the verse', () {
+      final r = DailyVerse.parseLines('Be still - and know that I am God. - Psalm 46:10');
+      expect(r.verses.single.text, 'Be still - and know that I am God.');
+      expect(r.verses.single.reference, 'Psalm 46:10');
+    });
+
+    test('nothing typed is fine', () {
+      expect(DailyVerse.parseLines('').problem, isNull);
+      expect(DailyVerse.parseLines('  \n \n').verses, isEmpty);
+    });
+
+    test('a line with no reference is named', () {
+      final r = DailyVerse.parseLines('Psalm 23:1 - The LORD is my shepherd.\nJust some words');
+      expect(r.problem, contains('Line 2'));
+      expect(r.verses, isEmpty);
+    });
+
+    test('too long, or too many, are refused', () {
+      expect(DailyVerse.parseLines('${'a' * 401} - John 1:1').problem, contains('Line 1'));
+      expect(DailyVerse.parseLines('Word - ${'b' * 61}').problem, contains('Line 1'));
+      final many = List.generate(32, (i) => 'Verse $i - Psalm ${i + 1}').join('\n');
+      expect(DailyVerse.parseLines(many).problem, contains('at most 31'));
+    });
+
+    test('are written back as they were typed', () {
+      final lines = DailyVerse.toLines(typed);
+      expect(DailyVerse.parseLines(lines).verses.map((v) => v.text),
+          typed.map((v) => v.text));
+    });
+  });
+
   group('December 2026 follows the theme', () {
     final month = [
       for (var d = 1; d <= 31; d++) verseForDate(DateTime(2026, 12, d, 7))

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/constants/daily_verses.dart';
+
 /// The church's theme for one month, shown on Home.
 class MonthlyTheme {
   const MonthlyTheme({
@@ -11,6 +13,7 @@ class MonthlyTheme {
     this.updatedByName = '',
     this.updatedAt,
     this.posterAsset = '',
+    this.verses = const [],
   });
 
   final String theme;
@@ -30,6 +33,10 @@ class MonthlyTheme {
   /// The church's poster for a theme that came with the app, shown as it is
   /// instead of the words. Empty for a theme typed into the app.
   final String posterAsset;
+
+  /// The month's daily verses, typed in with the theme: Home shows one each day,
+  /// in this order. Empty means the month has none of its own.
+  final List<DailyVerse> verses;
 
   /// Themes that came with the app, so a month shows even before anyone has
   /// typed it in. One saved in the app for the same month replaces it.
@@ -55,6 +62,11 @@ class MonthlyTheme {
     }
     return null;
   }
+
+  /// The verses typed in for the month [day] falls in: only from a theme saved
+  /// for that same month, so last month's verses are never shown again.
+  static List<DailyVerse> versesOn(DateTime day, MonthlyTheme? saved) =>
+      saved != null && saved.isFor(day) ? saved.verses : const [];
 
   static const themeMax = 150;
   static const scriptureMax = 150;
@@ -85,7 +97,19 @@ class MonthlyTheme {
       return null;
     }
     final at = data['updatedAt'];
+    final saved = data['verses'];
+    final verses = <DailyVerse>[
+      if (saved is List)
+        for (final v in saved)
+          if (v is Map &&
+              v['text'] is String &&
+              v['reference'] is String &&
+              (v['text'] as String).trim().isNotEmpty &&
+              (v['reference'] as String).trim().isNotEmpty)
+            DailyVerse(v['text'] as String, v['reference'] as String),
+    ];
     return MonthlyTheme(
+      verses: verses,
       theme: text('theme'),
       year: year,
       month: month,
@@ -103,5 +127,8 @@ class MonthlyTheme {
         'month': month,
         'scripture': scripture,
         'message': message,
+        'verses': [
+          for (final v in verses) {'text': v.text, 'reference': v.reference}
+        ],
       };
 }

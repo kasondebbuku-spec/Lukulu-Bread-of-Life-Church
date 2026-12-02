@@ -322,10 +322,15 @@ async function main() {
     ['with the month as words', { month: 'December' }],
     ['under another person\'s id', { updatedByUid: 'admin1' }],
     ['with an extra field', { picture: 'x' }],
+    ['with 32 daily verses', { verses: Array.from({ length: 32 }, () => ({ text: 'a', reference: 'b' })) }],
+    ['with the verses as one string', { verses: 'John 3:16' }],
   ]) {
     await check(`pastor CANNOT save the theme ${why}`, () =>
       assertFails(setDoc(themeRef('pastor1'), themeDoc('pastor1', over))));
   }
+  await check('pastor CAN save the theme with a month of daily verses', () =>
+    assertSucceeds(setDoc(themeRef('pastor1'), themeDoc('pastor1', {
+      verses: Array.from({ length: 31 }, (_, i) => ({ text: 'Verse ' + i, reference: 'Psalm ' + (i + 1) })) }))));
   await check('member CANNOT delete the theme', () => assertFails(deleteDoc(themeRef('member1'))));
 
   console.log('\n--- The church giving account ---');
