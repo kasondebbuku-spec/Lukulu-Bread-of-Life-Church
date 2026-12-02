@@ -327,8 +327,12 @@ gold, **Not yet signed** and who is missing.
 - The **Activity log** records which signature was added, under whose name, and
   by whose account.
 - Signing needs an internet connection.
-- **Editing** the figures keeps the signatures already on the form. If you change
-  figures after people have signed, ask them to check again and redraw.
+- **If the figures change, the signatures go.** A signature means the person
+  checked those figures. If you change a cash count, foreign currency, a cheque, an
+  expense, the Sunday or morning/evening on a form that has signatures, the app
+  says which signatures will be removed and asks before saving. The names stay, so
+  the same people can **Sign** again. The **Activity log** records which signatures
+  were removed. Changing only the attendance or a name keeps every signature.
 - Older forms marked **Read-only** cannot be signed in the app.
 
 ### Finding what was entered
@@ -353,8 +357,9 @@ Every saved form records **who entered it and when**.
 ### Editing a form
 Open the form (**Giving -> Sunday Income Forms -> tap the form**) and tap the
 **pencil**. The form opens filled in; change what you need and **Save Form**. The
-giving and attendance records are updated to match, and a saved signature is kept
-unless you draw a new one.
+giving and attendance records are updated to match. If you change the figures on a
+form that has signatures, they are removed (see *Signing later*); otherwise a saved
+signature is kept unless you draw a new one.
 
 ### Deleting a form
 Tap the **bin** on the form and confirm. This also removes the giving and

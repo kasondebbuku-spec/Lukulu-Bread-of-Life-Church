@@ -189,6 +189,38 @@ async function main() {
   await check('secretariat CAN read members directory', () =>
     assertSucceeds(getDocs(collection(ctxFor('secretariat1'), 'members'))));
 
+  console.log('\n--- Removing signatures when the figures change ---');
+  await seedDoc('income_forms/sig1', { checkedBySignature: 'AAA', preparedBySignature: 'BBB', collectedBySignature: 'CCC', checkedBy: 'X', recordsKeyedById: true });
+  await seedDoc('income_forms/sig2', { checkedBySignature: 'AAA', recordsKeyedById: true });
+  const clearSignatures = (who, id) => {
+    const db = ctxFor(who);
+    const batch = writeBatch(db);
+    batch.set(doc(db, `income_forms/${id}`), {
+      checkedBySignature: deleteField(), preparedBySignature: deleteField(), collectedBySignature: deleteField(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    batch.set(doc(db, `audit_log/clear-${who}-${id}`), {
+      action: 'update', entity: 'income_form', entityId: id, summary: 's',
+      detail: 'Signatures removed because the figures changed: Checked By',
+      userId: who, userName: who, createdAt: serverTimestamp(),
+    });
+    return batch.commit();
+  };
+  await check('finance CAN remove the signatures, with its activity log entry', () =>
+    assertSucceeds(clearSignatures('finance1', 'sig1')));
+  await check('the signatures are really gone, and the rest of the form stays', async () => {
+    const snap = await assertSucceeds(getDoc(doc(ctxFor('finance1'), 'income_forms/sig1')));
+    const d = snap.data();
+    if ('checkedBySignature' in d || 'preparedBySignature' in d || 'collectedBySignature' in d) throw new Error('a signature is still there');
+    if (d.checkedBy !== 'X' || d.recordsKeyedById !== true) throw new Error('the rest of the form changed');
+  });
+  await check('pastor CAN remove the signatures, with its activity log entry', () =>
+    assertSucceeds(clearSignatures('pastor1', 'sig2')));
+  await check('oversight CANNOT remove signatures', () =>
+    assertFails(clearSignatures('oversight1', 'sig2')));
+  await check('member CANNOT remove signatures', () =>
+    assertFails(clearSignatures('member1', 'sig2')));
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });

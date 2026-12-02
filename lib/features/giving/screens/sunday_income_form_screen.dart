@@ -433,6 +433,29 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
     return 'please check your connection and try again.';
   }
 
+  /// Says which signatures the change would remove, and asks first.
+  Future<bool?> _confirmClearing(SundayIncomeForm previous, Set<SignOffRole> cleared) =>
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('The figures have changed'),
+          content: Text(
+              'A signature means the person checked these figures. Saving removes '
+              'the signatures already on this form:\n\n'
+              '${[for (final r in SignOffRole.values) if (cleared.contains(r)) '${r.label}${previous.signerName(r).isEmpty ? '' : ' (${previous.signerName(r)})'}'].join('\n')}'
+              '\n\nThey will need to sign again, from the saved form.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Go back')),
+            ElevatedButton(
+                key: const Key('confirm-clear-signatures'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Save and remove signatures')),
+          ],
+        ),
+      );
+
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) {
@@ -457,7 +480,14 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
         throw StateError('You must be signed in to save a form.');
       }
       final valuesByKey = _valuesByKey;
-      final form = SundayIncomeForm(
+      final previous = widget.initialForm;
+      // Only what was drawn just now is new; the rest is what was saved.
+      final drawn = {
+        SignOffRole.preparedBy: await _signatureBytes(_preparedSignature),
+        SignOffRole.checkedBy: await _signatureBytes(_checkedSignature),
+        SignOffRole.collectedBy: await _signatureBytes(_collectedSignature),
+      };
+      SundayIncomeForm make({required bool keepSaved}) => SundayIncomeForm(
         id: widget.initialForm?.id ?? '',
         date: _serviceDate,
         service: _service,
@@ -489,12 +519,12 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
         preparedBy: _preparedByController.text.trim(),
         checkedBy: _checkedByController.text.trim(),
         collectedBy: _collectedByController.text.trim(),
-        preparedBySignature: await _signatureBytes(_preparedSignature) ??
-            widget.initialForm?.preparedBySignature,
-        checkedBySignature: await _signatureBytes(_checkedSignature) ??
-            widget.initialForm?.checkedBySignature,
-        collectedBySignature: await _signatureBytes(_collectedSignature) ??
-            widget.initialForm?.collectedBySignature,
+        preparedBySignature: drawn[SignOffRole.preparedBy] ??
+            (keepSaved ? previous?.preparedBySignature : null),
+        checkedBySignature: drawn[SignOffRole.checkedBy] ??
+            (keepSaved ? previous?.checkedBySignature : null),
+        collectedBySignature: drawn[SignOffRole.collectedBy] ??
+            (keepSaved ? previous?.collectedBySignature : null),
         expenseEntries: _expenseRows
             .map((r) => ExpenseEntry(
                   description: r.descriptionController.text.trim(),
@@ -507,11 +537,30 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
         enteredByUid: widget.initialForm?.enteredByUid ?? actor.uid,
       );
 
+      var form = make(keepSaved: true);
+      // A signature means "I checked these figures". If the figures changed,
+      // the signatures given before no longer say that.
+      var cleared = <SignOffRole>{};
+      if (previous != null && !form.sameMoneyAs(previous)) {
+        cleared = {
+          for (final r in SignOffRole.values)
+            if (drawn[r] == null && previous.signatureFor(r) != null) r,
+        };
+        if (cleared.isNotEmpty) {
+          // Nothing is being saved while the question is open.
+          setState(() => _saving = false);
+          final go = await _confirmClearing(previous, cleared);
+          if (go != true || !mounted) return;
+          setState(() => _saving = true);
+          form = make(keepSaved: false);
+        }
+      }
+
       final repository = ref.read(incomeFormRepositoryProvider);
       final String id;
       if (_editing) {
         await repository.updateAndCascade(form, valuesByKey,
-            previous: widget.initialForm!, actor: actor);
+            previous: widget.initialForm!, actor: actor, clearedSignatures: cleared);
         id = form.id;
       } else {
         id = await repository.saveAndCascade(form, valuesByKey, actor: actor);
@@ -767,6 +816,17 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                         'Someone not here yet? Save without them. They can sign later: open the saved form and tap Sign.',
                         style: TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
+                    if (_editing &&
+                        widget.initialForm!.awaitingSignature.length <
+                            SignOffRole.values.length)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                            'Changing the figures, the date or the service removes the signatures already on this form. Those people then sign again.',
+                            key: Key('signatures-warning'),
+                            style:
+                                TextStyle(fontSize: 12, color: AppColors.goldInk)),
+                      ),
                     // Room for the next box's label, which sits on its top edge.
                     const SizedBox(height: 14),
                     TextFormField(

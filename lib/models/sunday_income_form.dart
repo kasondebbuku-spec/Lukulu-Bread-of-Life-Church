@@ -147,6 +147,47 @@ class SundayIncomeForm {
 
   int get attendanceTotal => men + women + children;
 
+  /// Whether [other] has the same figures and is for the same service: the date,
+  /// morning or evening, every cash count, foreign currency, cheque and expense.
+  /// Names, attendance and signatures are not figures, so they are left out.
+  ///
+  /// A signature means "I checked these figures", so one stays only while this
+  /// is true.
+  bool sameMoneyAs(SundayIncomeForm other) {
+    bool sameList<T>(List<T> a, List<T> b, bool Function(T, T) same) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!same(a[i], b[i])) return false;
+      }
+      return true;
+    }
+
+    if (date.year != other.date.year ||
+        date.month != other.date.month ||
+        date.day != other.date.day ||
+        service != other.service) {
+      return false;
+    }
+    for (final c in GivingCategory.values) {
+      final mine = categoryBlocks[c]?.denominationBreakdown ?? const {};
+      final theirs = other.categoryBlocks[c]?.denominationBreakdown ?? const {};
+      for (final note in {...mine.keys, ...theirs.keys}) {
+        if ((mine[note] ?? 0) != (theirs[note] ?? 0)) return false;
+      }
+    }
+    return sameList(forexEntries, other.forexEntries,
+            (a, b) => a.currency == b.currency && a.amount == b.amount) &&
+        sameList(
+            chequeEntries,
+            other.chequeEntries,
+            (a, b) =>
+                a.name == b.name &&
+                a.chequeNo == b.chequeNo &&
+                a.amount == b.amount) &&
+        sameList(expenseEntries, other.expenseEntries,
+            (a, b) => a.description == b.description && a.amount == b.amount);
+  }
+
   double categoryAmount(GivingCategory category, Map<String, double> valuesByKey) =>
       categoryBlocks[category]?.amount(valuesByKey) ?? 0;
 

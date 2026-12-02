@@ -137,23 +137,28 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
 
   /// Rewrites an existing form and the records derived from it atomically.
   /// Only valid for forms whose records are keyed by id ([SundayIncomeForm.canEdit]).
+  ///
+  /// [clearedSignatures] are signatures removed because the figures changed after
+  /// they were given: they are deleted from the saved form (a plain merge would
+  /// keep them) and named in the activity log.
   Future<void> updateAndCascade(
     SundayIncomeForm form,
     Map<String, double> valuesByKey, {
     required SundayIncomeForm previous,
     required AuditActor actor,
+    Set<SignOffRole> clearedSignatures = const {},
   }) async {
     if (!form.canEdit) {
       throw StateError('This form predates editing and cannot be changed.');
     }
     final batch = _firestore.batch();
-    batch.set(
-      col.doc(form.id),
-      form.toMap()
-        ..remove('createdAt')
-        ..['updatedAt'] = FieldValue.serverTimestamp(),
-      SetOptions(merge: true),
-    );
+    final fields = form.toMap()
+      ..remove('createdAt')
+      ..['updatedAt'] = FieldValue.serverTimestamp();
+    for (final role in clearedSignatures) {
+      fields['${role.field}Signature'] = FieldValue.delete();
+    }
+    batch.set(col.doc(form.id), fields, SetOptions(merge: true));
     _writeCascade(batch, form.id, form, valuesByKey);
     final before = previous.grandTotal(valuesByKey);
     final after = form.grandTotal(valuesByKey);
@@ -162,9 +167,13 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
       action: AuditAction.update,
       formId: form.id,
       form: form,
-      detail: before == after
-          ? 'Total unchanged at ${formatZmw(after)}'
-          : 'Total ${formatZmw(before)} -> ${formatZmw(after)}',
+      detail: (before == after
+              ? 'Total unchanged at ${formatZmw(after)}'
+              : 'Total ${formatZmw(before)} -> ${formatZmw(after)}') +
+          (clearedSignatures.isEmpty
+              ? ''
+              : '\nSignatures removed because the figures changed: '
+                  '${[for (final r in SignOffRole.values) if (clearedSignatures.contains(r)) r.label].join(', ')}'),
       actor: actor,
     );
     await batch.commit();
