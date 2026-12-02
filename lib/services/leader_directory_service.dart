@@ -40,10 +40,11 @@ class LeaderEntry {
 
 /// Keeps the leaders directory in step with people's accounts.
 ///
-/// Everyone may read `leaders` (name and position only); `leader_contacts` holds
-/// phone and email and is readable only by other leaders. Both are copies made
-/// from the private `users` profiles, and only an Admin can write them, so they
-/// are refreshed whenever an Admin changes roles or positions.
+/// Everyone may read `leaders` (name and position only) and `leader_numbers` (the
+/// phone number, so members can reach their leaders); `leader_contacts` also holds
+/// the email and is readable only by other leaders. All are copies made from the
+/// private `users` profiles, written by an Admin (or the leader, for their own
+/// details), so they are refreshed whenever an Admin changes roles or positions.
 class LeaderDirectoryService {
   LeaderDirectoryService(this._firestore);
 
@@ -51,8 +52,11 @@ class LeaderDirectoryService {
 
   /// What to publish for an account, or null when the person is not a leader
   /// (a plain member with no ministry position).
-  static ({Map<String, dynamic> leader, Map<String, dynamic> contact})? project(
-      Map<String, dynamic>? user) {
+  static ({
+    Map<String, dynamic> leader,
+    Map<String, dynamic> contact,
+    Map<String, dynamic>? number,
+  })? project(Map<String, dynamic>? user) {
     if (user == null) return null;
     final access = UserAccess.fromData(user);
     final roles = [
@@ -78,16 +82,22 @@ class LeaderDirectoryService {
         if (phone.isNotEmpty) 'phone': phone,
         'updatedAt': FieldValue.serverTimestamp(),
       },
+      // Only the number: the email stays with other leaders.
+      number: phone.isEmpty
+          ? null
+          : {'phone': phone, 'updatedAt': FieldValue.serverTimestamp()},
     );
   }
 
   void _stage(WriteBatch batch, String uid, Map<String, dynamic>? user) {
     final leader = _firestore.collection(FirestoreCollections.leaders).doc(uid);
     final contact = _firestore.collection(FirestoreCollections.leaderContacts).doc(uid);
+    final number = _firestore.collection(FirestoreCollections.leaderNumbers).doc(uid);
     final p = project(user);
     if (p == null) {
       batch.delete(leader);
       batch.delete(contact);
+      batch.delete(number);
       return;
     }
     batch.set(leader, p.leader);
@@ -95,6 +105,11 @@ class LeaderDirectoryService {
       batch.set(contact, p.contact);
     } else {
       batch.delete(contact);
+    }
+    if (p.number != null) {
+      batch.set(number, p.number!);
+    } else {
+      batch.delete(number);
     }
   }
 

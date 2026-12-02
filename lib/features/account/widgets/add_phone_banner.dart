@@ -33,7 +33,7 @@ class AddPhoneBanner extends ConsumerWidget {
               SizedBox(width: 12),
               Expanded(
                 child: Text(
-                    'Add your phone number so other leaders can reach you. '
+                    'Add your phone number so members and other leaders can reach you. '
                     'Tap to open My profile.'),
               ),
               Icon(Icons.chevron_right),

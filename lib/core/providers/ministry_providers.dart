@@ -62,6 +62,24 @@ final leaderContactsProvider =
           });
 });
 
+/// Leaders' phone numbers (digits), readable by every signed-in person so that
+/// members can reach their leaders. Emails are not here.
+final leaderNumbersProvider =
+    StreamProvider.autoDispose<Map<String, String>>((ref) {
+  final user = ref.watch(authStateChangesProvider).asData?.value;
+  if (user == null) return Stream.value(const {});
+  return ref
+      .watch(firestoreProvider)
+      .collection(FirestoreCollections.leaderNumbers)
+      .snapshots()
+      .map((s) => {
+            for (final d in s.docs)
+              if (d.data()['phone'] is String &&
+                  (d.data()['phone'] as String).isNotEmpty)
+                d.id: d.data()['phone'] as String,
+          });
+});
+
 final positionServiceProvider = Provider<PositionService>(
   (ref) => PositionService(ref.watch(firestoreProvider),
       alerts: ref.watch(alertSenderProvider)),

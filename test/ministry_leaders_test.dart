@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:church_cms/core/providers/admin_contact_providers.dart';
 import 'package:church_cms/core/providers/current_user_provider.dart';
 import 'package:church_cms/core/providers/display_name_provider.dart';
 import 'package:church_cms/core/providers/firebase_providers.dart';
@@ -205,6 +206,15 @@ void main() {
       expect(p.leader['positions'], isEmpty);
       expect(p.contact['email'], 'mary@gmail.com');
       expect(p.contact['phone'], '260971234567');
+      // The number members may see carries the phone only, never the email.
+      expect(p.number!['phone'], '260971234567');
+      expect(p.number!.containsKey('email'), isFalse);
+    });
+
+    test('has no number entry when there is no phone', () {
+      final p = LeaderDirectoryService.project(
+          {'name': 'Ann', 'email': 'ann@gmail.com', 'roles': ['elder']})!;
+      expect(p.number, isNull);
     });
 
     test('lists ministry positions', () {
@@ -270,6 +280,7 @@ void main() {
     List<Override> base({
       UserAccess? access,
       Map<String, LeaderContact>? shownContacts,
+      Map<String, String>? shownNumbers,
       MinistryPosition? pending,
       _FakePositions? positions,
       _FakeDirectory? directory,
@@ -280,6 +291,8 @@ void main() {
           leadersProvider.overrideWith((ref) => Stream.value(entries ?? leaders)),
           leaderContactsProvider
               .overrideWith((ref) => Stream.value(shownContacts ?? const {})),
+          leaderNumbersProvider
+              .overrideWith((ref) => Stream.value(shownNumbers ?? const {})),
           myPositionRequestProvider.overrideWith((ref) => Stream.value(pending)),
           positionServiceProvider.overrideWithValue(positions ?? _FakePositions()),
           leaderDirectoryServiceProvider.overrideWithValue(directory ?? _FakeDirectory()),
@@ -300,11 +313,37 @@ void main() {
       expect(find.text('Secretary, Women of Integrity'), findsOneWidget);
     });
 
-    testWidgets('a member sees no phone or email, and is told why', (tester) async {
-      await _pump(tester, const LeadersScreen(), base());
-      expect(find.textContaining('+260971234567'), findsNothing);
+    testWidgets('a member sees the phone number but not the email, and is told why',
+        (tester) async {
+      await _pump(tester, const LeadersScreen(),
+          base(shownNumbers: const {'p': '260971234567'}));
+      expect(find.textContaining('+260971234567'), findsOneWidget);
       expect(find.textContaining('pastor@x.com'), findsNothing);
-      expect(find.textContaining('shown only to other leaders'), findsOneWidget);
+      expect(find.textContaining('Their emails are shown only to other leaders'),
+          findsOneWidget);
+    });
+
+    testWidgets('a member can call or message a leader on WhatsApp', (tester) async {
+      final opened = <Uri>[];
+      await _pump(tester, const LeadersScreen(), [
+        ...base(shownNumbers: const {'p': '260971234567'}),
+        externalLinkProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
+      ]);
+      await tester.tap(find.byKey(const Key('call-p')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('whatsapp-p')));
+      await tester.pump();
+      expect(opened.map((u) => u.toString()),
+          ['tel:+260971234567', 'https://wa.me/260971234567']);
+    });
+
+    testWidgets('a leader with no number shows no buttons', (tester) async {
+      await _pump(tester, const LeadersScreen(), base());
+      expect(find.byKey(const Key('call-p')), findsNothing);
+      expect(find.byKey(const Key('whatsapp-p')), findsNothing);
     });
 
     testWidgets('a leader sees phone and email', (tester) async {
@@ -312,7 +351,8 @@ void main() {
           base(access: _access({UserRole.deacon}), shownContacts: contacts));
       expect(find.textContaining('+260971234567'), findsOneWidget);
       expect(find.textContaining('pastor@x.com'), findsOneWidget);
-      expect(find.textContaining('shown only to other leaders'), findsNothing);
+      expect(find.textContaining('Their emails are shown only to other leaders'),
+          findsNothing);
     });
 
     testWidgets('says so when nobody is listed', (tester) async {

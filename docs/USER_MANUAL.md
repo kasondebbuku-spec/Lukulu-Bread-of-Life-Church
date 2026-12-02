@@ -57,7 +57,7 @@ link** (see *Forgot your password*).
 **Your phone number.** If you sign up with an email, there is also a **Phone number**
 box. It is **required if you tick a church role or a ministry** and optional otherwise.
 (If you sign up with a phone number, that number is used.) Leaders' numbers appear in
-the Leaders directory **for other leaders only**.
+the Leaders directory so members can reach them (emails show only to other leaders).
 
 Every new account starts as a **Member**. If you serve as a Pastor, Elder,
 Deacon, Deaconess, Finance Officer, Secretariat, Hospitality or Financial
@@ -682,8 +682,12 @@ out), and only an Admin can change roles.
 **Leaders** lists who the church's leaders are: the Pastor, Elders, Deacons,
 Deaconesses, Secretariat, Finance, Hospitality and Financial Oversight, and then each
 **ministry** with the people who lead it and their position (for example *Leader,
-Choir*). Everyone signed in sees **names and positions**. **Phone numbers and emails
-show only to other leaders**, so the congregation's contact details are not exposed.
+Choir*). Everyone signed in sees **names, positions and phone numbers**, with a **Call** button
+and a **WhatsApp** button beside each number, so members can reach their leaders.
+**Emails show only to other leaders.** A leader who would rather not share their number
+can clear it in **My profile**; their number then disappears from the directory. After this
+feature is first published, the Admin taps **Refresh the directory** once so existing
+leaders' numbers appear.
 
 ### Asking for your position
 If you lead a ministry, either tick **I lead a ministry** when you sign up, or open

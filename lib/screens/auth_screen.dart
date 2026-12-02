@@ -129,7 +129,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 ? 'Phone number'
                 : 'Phone number (optional)',
             helperText: _signingUpAsLeader
-                ? 'Shown to other church leaders, not to ordinary members.'
+                ? 'Church members can see this number, so they can reach you.'
                 : 'So the church can reach you. Members cannot see it.',
             helperMaxLines: 2,
             errorMaxLines: 3,

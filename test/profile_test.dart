@@ -203,11 +203,14 @@ void main() {
           {'name': 'Mary', 'roles': ['elder'], 'email': 'mary@x.org'}, listed: true);
       await save(s);
       expect(s.log,
-          ['update users/u1', 'update leaders/u1', 'set leader_contacts/u1']);
+          ['update users/u1', 'update leaders/u1', 'set leader_contacts/u1', 'set leader_numbers/u1']);
       expect(s.docs['leaders/u1']!['name'], 'Mary Banda');
       expect(s.docs['leaders/u1']!['roles'], ['elder']); // untouched
       expect(s.docs['leader_contacts/u1']!['phone'], '260971234567');
       expect(s.docs['leader_contacts/u1']!['email'], 'mary@x.org');
+      // Members may see the number, never the email.
+      expect(s.docs['leader_numbers/u1']!['phone'], '260971234567');
+      expect(s.docs['leader_numbers/u1']!.containsKey('email'), isFalse);
     });
 
     test('a leader not yet listed does not add themselves to the directory', () async {
@@ -240,9 +243,11 @@ void main() {
           {'name': 'John', 'roles': ['elder'], 'email': _phoneLogin, 'phone': '260971234567'},
           listed: true);
       s.docs['leader_contacts/u1'] = {'phone': '260971234567'};
+      s.docs['leader_numbers/u1'] = {'phone': '260971234567'};
       await save(s, phone: null);
       expect(s.docs['users/u1']!.containsKey('phone'), isFalse);
       expect(s.docs.containsKey('leader_contacts/u1'), isFalse);
+      expect(s.docs.containsKey('leader_numbers/u1'), isFalse);
     });
 
     test('never changes roles', () async {
@@ -290,7 +295,7 @@ void main() {
       expect(boxText(tester, 'profile-phone'), '+260 97 123 4567');
       expect(find.text('You log in with mary@x.org'), findsOneWidget);
       expect(find.byKey(const Key('login-number-note')), findsNothing);
-      expect(find.textContaining('Other church leaders can see this number'), findsOneWidget);
+      expect(find.textContaining('Church members and other leaders can see this number'), findsOneWidget);
     });
 
     testWidgets('saves a changed name and number, tidied', (tester) async {

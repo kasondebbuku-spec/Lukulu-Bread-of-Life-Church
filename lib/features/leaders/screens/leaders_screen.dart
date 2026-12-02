@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/admin_contact_providers.dart';
 import '../../../core/providers/current_user_provider.dart';
+import '../../../models/phone_login.dart';
 import '../../../core/providers/ministry_providers.dart';
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
@@ -36,8 +38,9 @@ const _headings = <UserRole, String>{
 };
 
 /// Who the church's leaders are: everyone with a church role, and everyone who
-/// leads in a ministry. Everyone signed in sees names and positions; phone and
-/// email show only to other leaders.
+/// leads in a ministry. Everyone signed in sees names, positions and phone numbers
+/// (with buttons to call or message on WhatsApp); emails show only to other
+/// leaders.
 class LeadersScreen extends ConsumerWidget {
   const LeadersScreen({super.key});
 
@@ -50,6 +53,18 @@ class LeadersScreen extends ConsumerWidget {
     } catch (_) {
       messenger.showSnackBar(const SnackBar(
           content: Text('Could not refresh the directory. Please try again.')));
+    }
+  }
+
+  Future<void> _reach(BuildContext context, WidgetRef ref, Uri uri) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await ref.read(externalLinkProvider)(uri);
+    } catch (_) {}
+    if (!opened) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Could not open that. You can copy the number instead.')));
     }
   }
 
@@ -77,17 +92,44 @@ class LeadersScreen extends ConsumerWidget {
     final access = ref.watch(userRoleProvider).asData?.value ?? UserAccess.member;
     final leaders = ref.watch(leadersProvider);
     final contacts = ref.watch(leaderContactsProvider).asData?.value ?? const {};
+    final numbers = ref.watch(leaderNumbersProvider).asData?.value ?? const {};
+    final me = ref.watch(currentUserIdProvider);
     final pending = ref.watch(myPositionRequestProvider).asData?.value;
     final theme = Theme.of(context);
 
     Widget person(LeaderEntry l, String subtitle) {
       final c = contacts[l.uid];
+      // Leaders see the number in their contact list; everyone sees it here.
+      final digits = (c?.phone ?? '').isNotEmpty ? c!.phone! : numbers[l.uid];
       final lines = [
         subtitle,
-        if (c?.phoneText != null) c!.phoneText!,
+        if (digits != null && digits.isNotEmpty) formatPhone(digits),
         if ((c?.email ?? '').isNotEmpty) c!.email!,
       ];
       return ListTile(
+        trailing: digits == null || digits.isEmpty || l.uid == me
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: Key('call-${l.uid}'),
+                    tooltip: 'Call ${l.name}',
+                    icon: const Icon(Icons.call_outlined,
+                        color: AppColors.primary),
+                    onPressed: () =>
+                        _reach(context, ref, Uri(scheme: 'tel', path: '+$digits')),
+                  ),
+                  IconButton(
+                    key: Key('whatsapp-${l.uid}'),
+                    tooltip: 'Message ${l.name} on WhatsApp',
+                    icon: const Icon(Icons.chat_outlined,
+                        color: AppColors.primary),
+                    onPressed: () =>
+                        _reach(context, ref, Uri.https('wa.me', '/$digits')),
+                  ),
+                ],
+              ),
         leading: CircleAvatar(
           backgroundColor: AppColors.primary.withValues(alpha: 0.12),
           child: Text(l.name.isEmpty ? '?' : l.name[0].toUpperCase(),
@@ -203,7 +245,7 @@ class LeadersScreen extends ConsumerWidget {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
-                      "Leaders' phone numbers and emails are shown only to other leaders.",
+                      "Leaders' phone numbers are shown so you can reach them. Their emails are shown only to other leaders.",
                       style: TextStyle(color: AppColors.textSecondary)),
                 ),
             ],

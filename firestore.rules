@@ -279,6 +279,22 @@ service cloud.firestore {
                 && request.resource.data.name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name));
       allow delete: if isAdmin();
     }
+    // The phone number members may see, so they can reach their leaders. It holds
+    // only the number (never the email), and it is the number on the leader's own
+    // profile. Anyone signed in can read it.
+    function validLeaderNumber(d) {
+      return d.keys().hasOnly(['phone', 'updatedAt'])
+        && d.phone is string && d.phone.matches('^[0-9]{9,15}$');
+    }
+    match /leader_numbers/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if validLeaderNumber(request.resource.data)
+        && (isAdmin()
+            || (isSignedIn() && request.auth.uid == uid && isLeaderAccount()
+                && request.resource.data.phone
+                     == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('phone', '')));
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+    }
     match /leader_contacts/{uid} {
       allow read: if isLeaderAccount();
       // A leader may keep their own contact details current: the phone must be the

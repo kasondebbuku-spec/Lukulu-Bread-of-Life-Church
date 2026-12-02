@@ -56,6 +56,14 @@ class ProfileService {
       } else {
         batch.delete(contactRef);
       }
+      // The number members can see: kept in step, and gone if the number is.
+      final numberRef =
+          _firestore.collection(FirestoreCollections.leaderNumbers).doc(uid);
+      if (published.number != null) {
+        batch.set(numberRef, published.number!);
+      } else {
+        batch.delete(numberRef);
+      }
     }
     await batch.commit();
 

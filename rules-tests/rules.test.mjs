@@ -1418,6 +1418,31 @@ async function main() {
   await seedDoc('leader_contacts/ed_other', { phone: '260971234567' });
   await check('a leader CANNOT delete another leader\'s contact', () =>
     assertFails(deleteDoc(doc(ctxFor('ed_leader'), 'leader_contacts/ed_other'))));
+
+  console.log('\n--- Leaders phone numbers, for every member ---');
+  await seedDoc('leader_numbers/ed_other', { phone: '260971234567' });
+  await check('a plain member CAN read leaders numbers', () =>
+    assertSucceeds(getDocs(collection(ctxFor('plain1'), 'leader_numbers'))));
+  await check('someone not signed in CANNOT read leaders numbers', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'leader_numbers/ed_other'))));
+  await check('a leader CAN publish their own profile number', () =>
+    assertSucceeds(setDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_leader'), { phone: '260966111222', updatedAt: serverTimestamp() })));
+  await check('a number that differs from the profile is refused', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_leader'), { phone: '260955000000', updatedAt: serverTimestamp() })));
+  await check('an email CANNOT be added to a number entry', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_leader'), { phone: '260966111222', email: 'ed_leader@test.com' })));
+  await check('a leader CANNOT write another leaders number', () =>
+    assertFails(setDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_other'), { phone: '260966111222' })));
+  await check('a plain member CANNOT publish a number', () =>
+    assertFails(setDoc(doc(ctxFor('ed_member'), 'leader_numbers/ed_member'), { phone: '260966111222' })));
+  await check('an Admin CAN write a number', () =>
+    assertSucceeds(setDoc(doc(ctxFor('admin1'), 'leader_numbers/ed_other'), { phone: '260971234567', updatedAt: serverTimestamp() })));
+  await check('a number that is not digits is refused', () =>
+    assertFails(setDoc(doc(ctxFor('admin1'), 'leader_numbers/bad1'), { phone: 'call me', updatedAt: serverTimestamp() })));
+  await check('a leader CAN take their own number down', () =>
+    assertSucceeds(deleteDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_leader'))));
+  await check('a leader CANNOT delete another leaders number', () =>
+    assertFails(deleteDoc(doc(ctxFor('ed_leader'), 'leader_numbers/ed_other'))));
   await check('sign-up with an email CAN include a contact number', () =>
     assertSucceeds(setDoc(doc(ctxFor('ed_new'), 'users/ed_new'),
       { role: 'member', email: 'ed_new@test.com', phone: '260971234567', requestedRoles: ['elder'] })));

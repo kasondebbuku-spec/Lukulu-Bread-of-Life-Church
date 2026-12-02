@@ -154,8 +154,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           const SizedBox(height: 6),
                           Text(
                               access.isLeaderAccount
-                                  ? 'Other church leaders can see this number in the '
-                                      'Leaders directory. Ordinary members cannot.'
+                                  ? 'Church members and other leaders can see this number in '
+                                      'the Leaders directory, so they can call or message you on '
+                                      'WhatsApp. Clear it here if you would rather not share it.'
                                   : 'Ordinary members cannot see this number.',
                               style: theme.textTheme.bodySmall),
                           if (loginPhone != null) ...[
