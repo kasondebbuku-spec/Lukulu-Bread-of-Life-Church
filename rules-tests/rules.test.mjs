@@ -221,6 +221,72 @@ async function main() {
   await check('member CANNOT remove signatures', () =>
     assertFails(clearSignatures('member1', 'sig2')));
 
+  console.log('\n--- Signers linked to their app account ---');
+  // member1 is Checked By and elder1 is Collected By; nobody signed yet.
+  const linkedForm = {
+    service: 'morning', men: 40, preparedBy: 'Mary Finance', checkedBy: 'Ruth Banda', collectedBy: 'Elder Tembo',
+    preparedByUid: 'finance1', checkedByUid: 'member1', collectedByUid: 'elder1', recordsKeyedById: true,
+  };
+  await seedDoc('income_forms/ln1', linkedForm);
+  await seedDoc('income_forms/ln2', { ...linkedForm, checkedBySignature: 'ALREADY' });
+  await seedDoc('income_forms/ln3', { service: 'morning', recordsKeyedById: true });
+  const signOwn = (who, id, line, extra = {}, withLog = true) => {
+    const db = ctxFor(who);
+    const batch = writeBatch(db);
+    batch.update(doc(db, `income_forms/${id}`), { [`${line}Signature`]: 'SIG', updatedAt: serverTimestamp(), ...extra });
+    if (withLog) {
+      batch.set(doc(db, `audit_log/sign-${who}-${id}-${line}-${Object.keys(extra).join('')}`), {
+        action: 'update', entity: 'income_form', entityId: id, summary: 's',
+        detail: `${line} signed`, userId: who, userName: who, createdAt: serverTimestamp(),
+      });
+    }
+    return batch.commit();
+  };
+  await check('a linked signer CAN open the form they are on', () =>
+    assertSucceeds(getDoc(doc(ctxFor('member1'), 'income_forms/ln1'))));
+  await check('a linked signer CANNOT open a form they are not on', () =>
+    assertFails(getDoc(doc(ctxFor('member1'), 'income_forms/ln3'))));
+  await check('someone not linked CANNOT open it', () =>
+    assertFails(getDoc(doc(ctxFor('hospitality1'), 'income_forms/ln1'))));
+  await check('a linked signer CAN list the forms where they are on a line', () =>
+    assertSucceeds(getDocs(query(collection(ctxFor('member1'), 'income_forms'), where('checkedByUid', '==', 'member1')))));
+  await check('a linked signer CANNOT list every form', () =>
+    assertFails(getDocs(collection(ctxFor('member1'), 'income_forms'))));
+  await check('a linked signer CANNOT list another person\'s forms', () =>
+    assertFails(getDocs(query(collection(ctxFor('member1'), 'income_forms'), where('checkedByUid', '==', 'elder1')))));
+  await check('a linked signer CANNOT add a signature to another line', () =>
+    assertFails(signOwn('member1', 'ln1', 'collectedBy')));
+  await check('a linked signer CANNOT change a figure while signing', () =>
+    assertFails(signOwn('member1', 'ln1', 'checkedBy', { men: 99 })));
+  await check('a linked signer CANNOT change their name while signing', () =>
+    assertFails(signOwn('member1', 'ln1', 'checkedBy', { checkedBy: 'Someone Else' })));
+  await check('a linked signer CANNOT unlink or move a line', () =>
+    assertFails(signOwn('member1', 'ln1', 'checkedBy', { collectedByUid: 'member1' })));
+  await check('a linked signer CANNOT sign over a signature already there', () =>
+    assertFails(signOwn('member1', 'ln2', 'checkedBy')));
+  await check('a linked signer CANNOT write a log entry without signing', () =>
+    assertFails(setDoc(doc(ctxFor('member1'), 'audit_log/fake-member1'), {
+      action: 'update', entity: 'income_form', entityId: 'ln1', summary: 's', detail: 'd',
+      userId: 'member1', userName: 'm', createdAt: serverTimestamp(),
+    })));
+  await check('a linked signer CAN sign their own line, with its log entry', () =>
+    assertSucceeds(signOwn('member1', 'ln1', 'checkedBy')));
+  await check('the other linked signer CAN sign theirs too', () =>
+    assertSucceeds(signOwn('elder1', 'ln1', 'collectedBy')));
+  await check('once signed, it CANNOT be signed again', () =>
+    assertFails(signOwn('member1', 'ln1', 'checkedBy')));
+  await check('the signatures are on the form, and nothing else changed', async () => {
+    const d = (await assertSucceeds(getDoc(doc(ctxFor('finance1'), 'income_forms/ln1')))).data();
+    if (d.checkedBySignature !== 'SIG' || d.collectedBySignature !== 'SIG') throw new Error('not signed');
+    if (d.men !== 40 || d.checkedBy !== 'Ruth Banda' || 'preparedBySignature' in d) throw new Error('something else changed');
+  });
+  await check('finance CAN save a form with its signers linked', () =>
+    assertSucceeds(setDoc(doc(ctxFor('finance1'), 'income_forms/ln4'), { ...linkedForm })));
+  await check('a link that is not an account id is refused', () =>
+    assertFails(setDoc(doc(ctxFor('finance1'), 'income_forms/ln5'), { ...linkedForm, checkedByUid: 42 })));
+  await check('a linked member CANNOT save a whole form', () =>
+    assertFails(setDoc(doc(ctxFor('member1'), 'income_forms/ln1'), { ...linkedForm, checkedBySignature: 'X' })));
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });

@@ -5,9 +5,15 @@ import '../../members/screens/account_roles_screen.dart';
 
 /// Asks which registered person a contribution belongs to.
 class LinkAccountDialog extends ConsumerWidget {
-  const LinkAccountDialog({super.key, required this.title});
+  const LinkAccountDialog({
+    super.key,
+    required this.title,
+    this.message =
+        'Choose the verified contributor account. This shares this individual entry with that member. Do not link a service total or pooled offering to one person.',
+  });
 
   final String title;
+  final String message;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -15,10 +21,7 @@ class LinkAccountDialog extends ConsumerWidget {
     return SimpleDialog(
       title: Text(title),
       children: [
-        const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-                'Choose the verified contributor account. This shares this individual entry with that member. Do not link a service total or pooled offering to one person.')),
+        Padding(padding: const EdgeInsets.all(16), child: Text(message)),
         if (list.hasError)
           const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24),

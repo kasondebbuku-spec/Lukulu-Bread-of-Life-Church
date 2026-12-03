@@ -10,6 +10,7 @@ enum AlertType {
   reportReviewed('report_reviewed'),
   approvalRequested('approval_requested'),
   incomeForm('income_form'),
+  signRequest('sign_request'),
   announcement('announcement'),
   event('event'),
   prayerShared('prayer_shared');

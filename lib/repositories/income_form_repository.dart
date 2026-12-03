@@ -132,6 +132,9 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
     );
     await batch.commit();
     alerts?.send(AlertType.incomeForm, formRef.id);
+    if (asksToSign(form, null)) {
+      alerts?.send(AlertType.signRequest, formRef.id);
+    }
     return formRef.id;
   }
 
@@ -177,7 +180,26 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
       actor: actor,
     );
     await batch.commit();
+    if (asksToSign(form, previous)) {
+      alerts?.send(AlertType.signRequest, form.id);
+    }
   }
+
+  /// Whether saving [form] (over [previous], when it is an edit) leaves someone
+  /// linked with a line to sign who did not have one before: newly linked, or
+  /// their signature was removed because the figures changed. Those people are
+  /// alerted; someone already waiting is not alerted again for every edit.
+  static bool asksToSign(SundayIncomeForm form, SundayIncomeForm? previous) =>
+      form.linkedAwaiting
+          .difference(previous?.linkedAwaiting ?? const <String>{})
+          .isNotEmpty;
+
+  /// The forms whose [role] line is linked to [uid]. A linked person may read
+  /// only these (see firestore.rules), so the query names the line.
+  Stream<List<SundayIncomeForm>> watchLinkedTo(String uid, SignOffRole role) => col
+      .where('${role.field}Uid', isEqualTo: uid)
+      .snapshots()
+      .map((s) => s.docs.map(SundayIncomeForm.fromDoc).toList());
 
   /// Adds one person's signature to a form that was saved without it. Only that
   /// signature and name are written, and a signature already on the form is
@@ -189,6 +211,7 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
     required String name,
     required Uint8List signature,
     required AuditActor actor,
+    bool writeName = true,
   }) async {
     final formRef = col.doc(form.id);
     final signatureField = '${role.field}Signature';
@@ -208,7 +231,9 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
         return;
       }
       transaction.update(formRef, {
-        role.field: name,
+        // Someone signing their own linked line signs under the name already on
+        // the form; only Finance can change the names.
+        if (writeName) role.field: name,
         signatureField: base64Encode(signature),
         'updatedAt': FieldValue.serverTimestamp(),
       });

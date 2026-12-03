@@ -209,6 +209,38 @@ test('an income form: only by the person who entered it, and never with an amoun
   assert.doesNotMatch(JSON.stringify(sent[0].notification), /98765|ZMW/);
 });
 
+test('a form to sign: only its linked signers who have not signed, never an amount', async () => {
+  const form = {
+    date: at(0), service: 'morning', createdAt: at(1), total: 98765,
+    preparedByUid: 'finance', preparedBySignature: 'SIG',
+    checkedByUid: 'deacon', collectedByUid: 'member',
+  };
+  const { deps, told, sent } = setup({ income_forms: { f1: form } });
+  // Only someone who fills in forms may ask.
+  assert.equal((await ask(deps, 'deacon', 'sign_request', 'f1')).status, 403);
+  await ask(deps, 'finance', 'sign_request', 'f1');
+  assert.deepEqual(told(), ['deacon', 'member']);
+  assert.match(sent[0].notification.title, /to sign/);
+  assert.doesNotMatch(JSON.stringify(sent[0].notification), /98765|ZMW/);
+  // The same save is not announced twice.
+  assert.equal((await ask(deps, 'finance', 'sign_request', 'f1')).body.already, true);
+});
+
+test('a form to sign: changed figures ask again, everyone signed asks nobody', async () => {
+  const { deps, db, told } = setup({
+    income_forms: {
+      done: { date: at(0), service: 'evening', createdAt: at(1), checkedByUid: 'deacon', checkedBySignature: 'SIG' },
+      old: { date: at(0), service: 'morning', createdAt: at(60), checkedByUid: 'deacon' },
+    },
+  });
+  assert.equal((await ask(deps, 'finance', 'sign_request', 'done')).status, 403);
+  assert.equal((await ask(deps, 'finance', 'sign_request', 'old')).status, 409);
+  // Edited just now (the signature was removed): asked again.
+  db.data.income_forms.old.updatedAt = at(1);
+  await ask(deps, 'pastor', 'sign_request', 'old');
+  assert.deepEqual(told(), ['deacon']);
+});
+
 test('asking for a role tells the Admin, at most once an hour', async () => {
   const { deps, db, told, sent } = setup();
   db.data.users.member = { name: 'Ruth Banda', role: 'member', requestedRoles: ['elder'] };

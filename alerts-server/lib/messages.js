@@ -83,6 +83,14 @@ function incomeFormSaved(form) {
   };
 }
 
+function signRequest(form) {
+  const service = form.service === 'evening' ? 'Evening' : 'Morning';
+  return {
+    title: 'Sunday income form to sign',
+    body: `${dateText(form.date)} · ${service} service. Open the app to check the figures and sign.`,
+  };
+}
+
 function announcement(a) {
   return {
     title: snippet(a.title, 60) || 'New announcement',
@@ -100,6 +108,6 @@ function newEvent(e) {
 }
 
 module.exports = {
-  snippet, dateText, newReport, reportReviewed, approvalNeeded, incomeFormSaved,
+  snippet, dateText, newReport, reportReviewed, approvalNeeded, incomeFormSaved, signRequest,
   announcement, newEvent, prayerShared, ROLE_LABELS,
 };

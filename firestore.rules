@@ -173,9 +173,38 @@ service cloud.firestore {
     // Sunday Income Analysis form — same sensitivity as `giving`, since it
     // holds the raw cash counts that giving/attendance records are derived
     // from (Prepared/Checked/Collected By names included).
+    // Whoever fills in a Sunday Income Form may link each sign-off line
+    // (Prepared, Checked, Collected By) to that person's app account. A linked
+    // person may open only the forms they are named on, and add their own
+    // missing signature: no figures, no names, nobody else's line, and never
+    // over a signature already there.
+    function linkedSigner(d) {
+      return isSignedIn()
+        && (d.get('preparedByUid', '') == request.auth.uid
+            || d.get('checkedByUid', '') == request.auth.uid
+            || d.get('collectedByUid', '') == request.auth.uid);
+    }
+    function validSignerLinks(d) {
+      return d.get('preparedByUid', '') is string && d.get('preparedByUid', '').size() <= 128
+        && d.get('checkedByUid', '') is string && d.get('checkedByUid', '').size() <= 128
+        && d.get('collectedByUid', '') is string && d.get('collectedByUid', '').size() <= 128;
+    }
+    function signsOwnLine(line) {
+      return isSignedIn()
+        && resource.data.get(line + 'Uid', '') == request.auth.uid
+        && resource.data.get(line + 'Signature', '') == ''
+        && request.resource.data.get(line + 'Signature', '') is string
+        && request.resource.data.get(line + 'Signature', '').size() > 0
+        && request.resource.data.get(line + 'Signature', '').size() <= 300000
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly([line + 'Signature', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+    }
     match /income_forms/{id} {
-      allow read: if canViewGiving();
-      allow create, update: if canEnterIncomeForms();
+      allow read: if canViewGiving() || linkedSigner(resource.data);
+      allow create: if canEnterIncomeForms() && validSignerLinks(request.resource.data);
+      allow update: if (canEnterIncomeForms() && validSignerLinks(request.resource.data))
+        || signsOwnLine('preparedBy') || signsOwnLine('checkedBy') || signsOwnLine('collectedBy');
       allow delete: if canManageGiving();
     }
 
@@ -202,10 +231,20 @@ service cloud.firestore {
     // Activity log for financial records: written in the same batch as the change
     // it records, readable by those who can see giving, and immutable once written
     // (nobody -- including admins -- can edit or delete an entry).
+    // A linked signer notes their own signature in the log, in the same write
+    // that adds it to a form they are named on (the form changes at that moment).
+    function signerLogsOwnSignature(d) {
+      return d.get('entity', '') == 'income_form'
+        && d.get('action', '') == 'update'
+        && d.get('entityId', '') is string && d.get('entityId', '') != ''
+        && linkedSigner(getAfter(/databases/$(database)/documents/income_forms/$(d.entityId)).data)
+        && getAfter(/databases/$(database)/documents/income_forms/$(d.entityId)).data.get('updatedAt', null) == request.time;
+    }
     match /audit_log/{id} {
       allow read: if canViewGiving();
       allow create: if (canManageGiving()
-            || (hasRole('pastor') && request.resource.data.get('entity', '') == 'income_form'))
+            || (hasRole('pastor') && request.resource.data.get('entity', '') == 'income_form')
+            || signerLogsOwnSignature(request.resource.data))
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.action in ['create', 'update', 'delete'];
       allow update, delete: if false;

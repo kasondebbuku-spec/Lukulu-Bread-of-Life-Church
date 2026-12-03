@@ -19,6 +19,8 @@ const SKEW_MINUTES = 5;
 const EVENT_ROLES = ['admin', 'secretariat', 'pastor'];
 const FINANCE_READERS = ['finance', 'oversight', 'pastor', 'admin'];
 const FORM_ENTRY_ROLES = ['finance', 'pastor', 'admin'];
+/** The sign-off lines of a Sunday Income Form, as its field names start. */
+const SIGN_LINES = ['preparedBy', 'checkedBy', 'collectedBy'];
 
 class Refused extends Error {
   constructor(status, reason) {
@@ -104,6 +106,25 @@ const EVENTS = {
       once: `income_form_${id}`,
       who: { roles: FINANCE_READERS, exclude: [uid] },
       message: msg.incomeFormSaved(f),
+    };
+  },
+
+  // The people linked to a form's sign-off lines who have not signed: after it
+  // is saved, or after changed figures removed their signatures.
+  async sign_request({ db, id, uid, caller, now }) {
+    const f = await record(db, 'income_forms', id);
+    mustBe(hasAnyRole(caller, FORM_ENTRY_ROLES));
+    const when = f.updatedAt || f.createdAt;
+    mustBeFresh(when, now);
+    const waiting = SIGN_LINES
+      .filter((line) => typeof f[`${line}Uid`] === 'string' && f[`${line}Uid`]
+        && !(typeof f[`${line}Signature`] === 'string' && f[`${line}Signature`]))
+      .map((line) => f[`${line}Uid`]);
+    mustBe(waiting.length > 0);
+    return {
+      once: `sign_request_${id}_${millis(when)}`,
+      who: { uids: [...new Set(waiting)], exclude: [uid] },
+      message: msg.signRequest(f),
     };
   },
 

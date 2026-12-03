@@ -78,6 +78,9 @@ class SundayIncomeForm {
     this.expenseEntries = const [],
     this.enteredBy = '',
     this.enteredByUid = '',
+    this.preparedByUid = '',
+    this.checkedByUid = '',
+    this.collectedByUid = '',
     this.preparedBySignature,
     this.checkedBySignature,
     this.collectedBySignature,
@@ -114,6 +117,14 @@ class SundayIncomeForm {
   /// prepared-by name on older forms.
   String get enteredByLabel => enteredBy.isNotEmpty ? enteredBy : preparedBy;
 
+  /// The app account of the person on each sign-off line, when whoever filled
+  /// in the form linked one. That person is alerted to sign, and can open this
+  /// form and sign their own line on their own phone. Empty when not linked:
+  /// someone without the app is just a typed name.
+  final String preparedByUid;
+  final String checkedByUid;
+  final String collectedByUid;
+
   /// Drawn signatures (PNG bytes), stored base64 in the document. Optional --
   /// a form can still be saved with only the typed names.
   final Uint8List? preparedBySignature;
@@ -133,6 +144,24 @@ class SundayIncomeForm {
         SignOffRole.preparedBy => preparedBy,
         SignOffRole.checkedBy => checkedBy,
         SignOffRole.collectedBy => collectedBy,
+      };
+
+  String signerUid(SignOffRole role) => switch (role) {
+        SignOffRole.preparedBy => preparedByUid,
+        SignOffRole.checkedBy => checkedByUid,
+        SignOffRole.collectedBy => collectedByUid,
+      };
+
+  /// The lines [uid] is linked to and has not signed yet.
+  List<SignOffRole> waitingOn(String uid) => [
+        for (final r in SignOffRole.values)
+          if (uid.isNotEmpty && signerUid(r) == uid && signatureFor(r) == null) r,
+      ];
+
+  /// The linked accounts that still have a line to sign.
+  Set<String> get linkedAwaiting => {
+        for (final r in SignOffRole.values)
+          if (signerUid(r).isNotEmpty && signatureFor(r) == null) signerUid(r),
       };
 
   Uint8List? signatureFor(SignOffRole role) => switch (role) {
@@ -256,6 +285,9 @@ class SundayIncomeForm {
         expenseEntries: expenseEntries,
         enteredBy: enteredBy,
         enteredByUid: enteredByUid,
+        preparedByUid: preparedByUid,
+        checkedByUid: checkedByUid,
+        collectedByUid: collectedByUid,
         preparedBySignature: preparedBySignature,
         checkedBySignature: checkedBySignature,
         collectedBySignature: collectedBySignature,
@@ -307,6 +339,10 @@ class SundayIncomeForm {
           .toList(),
       enteredBy: data['enteredBy'] as String? ?? '',
       enteredByUid: data['enteredByUid'] as String? ?? '',
+      preparedByUid: data['preparedByUid'] is String ? data['preparedByUid'] as String : '',
+      checkedByUid: data['checkedByUid'] is String ? data['checkedByUid'] as String : '',
+      collectedByUid:
+          data['collectedByUid'] is String ? data['collectedByUid'] as String : '',
       preparedBySignature: _decodeSignature(data['preparedBySignature']),
       checkedBySignature: _decodeSignature(data['checkedBySignature']),
       collectedBySignature: _decodeSignature(data['collectedBySignature']),
@@ -332,6 +368,10 @@ class SundayIncomeForm {
         'expenseEntries': expenseEntries.map((e) => e.toMap()).toList(),
         if (enteredBy.isNotEmpty) 'enteredBy': enteredBy,
         if (enteredByUid.isNotEmpty) 'enteredByUid': enteredByUid,
+        // Always written, so that unlinking someone on an edit takes effect.
+        'preparedByUid': preparedByUid,
+        'checkedByUid': checkedByUid,
+        'collectedByUid': collectedByUid,
         if (preparedBySignature != null)
           'preparedBySignature': base64Encode(preparedBySignature!),
         if (checkedBySignature != null)

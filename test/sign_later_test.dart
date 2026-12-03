@@ -66,6 +66,7 @@ class _FakeRepository implements IncomeFormRepository {
   final Object? failWith;
   final saved = <SundayIncomeForm>[];
   final signed = <(SignOffRole, String, int)>[];
+  final namesWritten = <bool>[];
 
   @override
   Future<String> saveAndCascade(
@@ -79,9 +80,11 @@ class _FakeRepository implements IncomeFormRepository {
   Future<void> sign(SundayIncomeForm form, SignOffRole role,
       {required String name,
       required Uint8List signature,
-      required AuditActor actor}) async {
+      required AuditActor actor,
+      bool writeName = true}) async {
     if (failWith != null) throw failWith!;
     signed.add((role, name, signature.length));
+    namesWritten.add(writeName);
   }
 
   @override

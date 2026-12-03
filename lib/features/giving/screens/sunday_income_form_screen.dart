@@ -24,7 +24,9 @@ import '../../../core/utils/currency_format.dart';
 import '../giving_theme.dart';
 import '../import/income_sheet_parser.dart';
 import '../widgets/overall_income_card.dart';
+import '../widgets/member_account_dropdown.dart';
 import '../widgets/signature_pad_field.dart';
+import '../../members/screens/account_roles_screen.dart' show RegisteredAccount;
 import 'income_form_detail_screen.dart';
 
 class _ForexRow {
@@ -91,6 +93,9 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
 
   bool _saving = false;
   bool _signing = false;
+
+  /// The app account linked to each sign-off line (missing: not linked).
+  final _linked = <SignOffRole, String>{};
 
   /// Why the last Save did nothing (missing fields) or failed, shown right above
   /// the Save button where the person is looking.
@@ -173,6 +178,9 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
     _preparedByController.text = form.preparedBy;
     _checkedByController.text = form.checkedBy;
     _collectedByController.text = form.collectedBy;
+    for (final r in SignOffRole.values) {
+      if (form.signerUid(r).isNotEmpty) _linked[r] = form.signerUid(r);
+    }
   }
 
   @override
@@ -535,6 +543,9 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
         // Who typed it in: the person saving it now, or whoever first saved it.
         enteredBy: widget.initialForm?.enteredBy ?? actor.name,
         enteredByUid: widget.initialForm?.enteredByUid ?? actor.uid,
+        preparedByUid: _linked[SignOffRole.preparedBy] ?? '',
+        checkedByUid: _linked[SignOffRole.checkedBy] ?? '',
+        collectedByUid: _linked[SignOffRole.collectedBy] ?? '',
       );
 
       var form = make(keepSaved: true);
@@ -585,6 +596,55 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Asks which registered person is on [role]'s line.
+  Future<void> _pickSigner(SignOffRole role, TextEditingController name) async {
+    final account = await showDialog<RegisteredAccount>(
+      context: context,
+      builder: (_) => LinkAccountDialog(
+        title: 'Who is ${role.label}?',
+        message: 'Pick their app account. They get an alert to sign, and can '
+            'open this form and sign their own line on their own phone. They '
+            'see only the forms they are named on.',
+      ),
+    );
+    if (account == null || !mounted) return;
+    setState(() {
+      _linked[role] = account.id;
+      name.text = account.name;
+    });
+  }
+
+  /// Under a sign-off name: whether the line is linked to an app account.
+  Widget _accountLink(SignOffRole role, TextEditingController name) {
+    final linked = (_linked[role] ?? '').isNotEmpty;
+    return Wrap(
+      key: Key('account-link-${role.field}'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Icon(linked ? Icons.link : Icons.link_off,
+            size: 18,
+            color: linked ? AppColors.primary : AppColors.textSecondary),
+        Text(
+            linked
+                ? 'Linked to their app account: they get an alert to sign'
+                : 'Not linked to an app account',
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        TextButton(
+          key: Key('link-${role.field}'),
+          onPressed: _saving ? null : () => _pickSigner(role, name),
+          child: Text(linked ? 'Change' : 'Link to their account'),
+        ),
+        if (linked)
+          TextButton(
+            key: Key('unlink-${role.field}'),
+            onPressed: _saving ? null : () => setState(() => _linked.remove(role)),
+            child: const Text('Unlink'),
+          ),
+      ],
+    );
   }
 
   @override
@@ -835,6 +895,7 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
+                    _accountLink(SignOffRole.preparedBy, _preparedByController),
                     SignaturePadField(
                       label: _signatureLabel('Prepared By', widget.initialForm?.preparedBySignature),
                       controller: _preparedSignature,
@@ -849,6 +910,7 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                               ? 'Type the name of the person signing'
                               : null,
                     ),
+                    _accountLink(SignOffRole.checkedBy, _checkedByController),
                     SignaturePadField(
                       label: _signatureLabel('Checked By', widget.initialForm?.checkedBySignature),
                       controller: _checkedSignature,
@@ -863,6 +925,7 @@ class _SundayIncomeFormScreenState extends ConsumerState<SundayIncomeFormScreen>
                               ? 'Type the name of the person signing'
                               : null,
                     ),
+                    _accountLink(SignOffRole.collectedBy, _collectedByController),
                     SignaturePadField(
                       label: _signatureLabel('Collected By', widget.initialForm?.collectedBySignature),
                       controller: _collectedSignature,

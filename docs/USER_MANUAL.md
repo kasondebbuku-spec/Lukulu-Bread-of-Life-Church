@@ -298,6 +298,12 @@ Good to know:
     *Signing later*). Under each name there is a box where the person can **draw
     their signature** with a finger or mouse; tap **Clear** to redo it. A drawn
     signature needs the person's name. (While you draw, the page will not scroll.)
+    **Link to their account** (under each name) picks the person's app account,
+    when they have one. Their name is filled in from it, and they get a phone alert
+    to sign and can sign on their own phone (see *Signing on your own phone*). The
+    people signing can change from week to week: link whoever it is this time.
+    **Unlink** removes the link; the typed name stays. Someone without the app is
+    just a typed name, as before.
 9. **Totals (live).** The card above the Save button shows cash, forex, cheques
     and the **Grand Total**. Straight after it come **Less: Total Expenses** and the
     **Net Amount**, which is the grand total with the expenses deducted. Below
@@ -324,9 +330,10 @@ gold, **Not yet signed** and who is missing.
 3. Check the figures, type the person's name (it is filled in if it was saved),
    let them **draw their signature**, and tap **Save signature**.
 
-- **Sign** is offered to the **Finance Officer, Admin and Pastor**. Anyone else
-  who needs to sign (for example a Deacon who collected) signs on one of their
-  devices.
+- **Sign** is offered to the **Finance Officer, Admin and Pastor** for every line.
+  Someone else who needs to sign (for example a Deacon who collected) signs on one
+  of their devices, or on their own phone if their line is linked to their
+  account (below).
 - It adds **only that signature**; the figures are not touched. A signature added
   this way cannot be signed over with **Sign**.
 - The **Activity log** records which signature was added, under whose name, and
@@ -338,6 +345,22 @@ gold, **Not yet signed** and who is missing.
   says which signatures will be removed and asks before saving. The names stay, so
   the same people can **Sign** again. The **Activity log** records which signatures
   were removed. Changing only the attendance or a name keeps every signature.
+  Anyone whose line is linked to their account gets an alert to sign again.
+
+### Signing on your own phone
+When the person filling in the form links your line to your account:
+
+1. You get a phone alert, **Sunday income form to sign** (if you turned alerts on),
+   and Home shows a card with the same words.
+2. Tap it. The form opens with its figures. Check them.
+3. Tap **Sign** on **your** line, draw your signature and tap **Save signature**.
+   Your name is the one on the form; only Finance can change it.
+
+- You see **only the forms you are named on**, and can sign **only your own line**,
+  and only once. You cannot change figures, names or anyone else's line. You get
+  no printing or editing.
+- If the figures change afterwards, your signature is removed and you are asked
+  to sign again, with another alert.
 - Older forms marked **Read-only** cannot be signed in the app.
 
 ### Finding what was entered
@@ -741,8 +764,9 @@ phone**, even when the app is closed.
 You are told about: new events and announcements; and, depending on your role, a
 ministry report to review (Pastor, Admin), your report being reviewed (leaders), a role or
 position waiting for approval (Admin), a prayer request the Pastor has shared with you
-(Elders, Deacons, Deaconesses), and a Sunday income form being saved (Finance,
-Financial Oversight, Pastor, Admin). Notifications about money say who and when, never an amount,
+(Elders, Deacons, Deaconesses), a Sunday income form being saved (Finance,
+Financial Oversight, Pastor, Admin), and a Sunday income form waiting for your
+signature (whoever's line is linked to their account). Notifications about money say who and when, never an amount,
 because they can show on a locked screen.
 
 * Alerts are **per phone**. Signing out turns them off on that phone.

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/audit_actor_provider.dart';
+import '../../../core/providers/current_user_provider.dart';
+import '../../../core/providers/sign_request_providers.dart';
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_format.dart';
@@ -69,15 +71,25 @@ class IncomeFormDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(userRoleProvider);
+    // Finance and the others who see giving read every form; someone linked to
+    // a sign-off line reads only the forms they are on.
+    final canView = access.maybeWhen(
+      data: (role) => role.canViewGiving,
+      orElse: () => false,
+    );
+    final me = ref.watch(currentUserIdProvider) ?? '';
     // The saved copy as it is now, so a signature shows as soon as it is added.
-    final form = ref
-            .watch(incomeFormsProvider)
-            .valueOrNull
-            ?.where((f) => f.id == _opened.id)
-            .firstOrNull ??
+    final form = (canView
+            ? ref
+                .watch(incomeFormsProvider)
+                .valueOrNull
+                ?.where((f) => f.id == _opened.id)
+                .firstOrNull
+            : ref.watch(linkedFormProvider(_opened.id))) ??
         _opened;
     final valuesByKey = _valuesByKey;
-    final access = ref.watch(userRoleProvider);
+    final mine = form.waitingOn(me);
     // The Pastor can enter and correct a form but not delete one.
     final canManage = access.maybeWhen(
       data: (role) => role.canEnterIncomeForms,
@@ -99,7 +111,8 @@ class IncomeFormDetailScreen extends ConsumerWidget {
               onPressed: () => Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => SundayIncomeFormScreen(initialForm: form),
+                  builder: (context) =>
+                      SundayIncomeFormScreen(initialForm: form),
                 ),
               ),
             ),
@@ -110,20 +123,22 @@ class IncomeFormDetailScreen extends ConsumerWidget {
                 onPressed: () => _confirmDelete(context, ref, form),
               ),
           ],
-          IconButton(
-            icon: const Icon(Icons.download_outlined),
-            tooltip: 'Download PDF',
-            onPressed: () => downloadPdf(context,
-                filename: incomeFormPdfFilename(form),
-                build: () => buildIncomeFormPdf(form, valuesByKey)),
-          ),
-          IconButton(
-            icon: const Icon(Icons.print_outlined),
-            tooltip: 'Print',
-            onPressed: () => printPdf(context,
-                filename: incomeFormPdfFilename(form),
-                build: () => buildIncomeFormPdf(form, valuesByKey)),
-          ),
+          if (canView) ...[
+            IconButton(
+              icon: const Icon(Icons.download_outlined),
+              tooltip: 'Download PDF',
+              onPressed: () => downloadPdf(context,
+                  filename: incomeFormPdfFilename(form),
+                  build: () => buildIncomeFormPdf(form, valuesByKey)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: 'Print',
+              onPressed: () => printPdf(context,
+                  filename: incomeFormPdfFilename(form),
+                  build: () => buildIncomeFormPdf(form, valuesByKey)),
+            ),
+          ],
         ],
       ),
       body: ListView(
@@ -131,8 +146,10 @@ class IncomeFormDetailScreen extends ConsumerWidget {
         children: [
           Card(
             child: ListTile(
-              leading: const Icon(Icons.calendar_today, color: AppColors.primary),
-              title: Text('${formatDate(form.date)} — ${form.service.label} service'),
+              leading:
+                  const Icon(Icons.calendar_today, color: AppColors.primary),
+              title: Text(
+                  '${formatDate(form.date)} — ${form.service.label} service'),
             ),
           ),
           if (!form.canEdit)
@@ -159,7 +176,10 @@ class IncomeFormDetailScreen extends ConsumerWidget {
               color: AppColors.blueDark,
             ),
           if (form.chequeEntries.isNotEmpty)
-            _Row(label: 'Cheques', value: form.totalCheques, color: AppColors.primaryDark),
+            _Row(
+                label: 'Cheques',
+                value: form.totalCheques,
+                color: AppColors.primaryDark),
           const SizedBox(height: 8),
           OverallIncomeCard(counts: form.overallDenominationCounts()),
           const SizedBox(height: 8),
@@ -205,7 +225,8 @@ class IncomeFormDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Expenses', style: Theme.of(context).textTheme.titleMedium),
+                    Text('Expenses',
+                        style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
                     for (final e in form.expenseEntries)
                       Padding(
@@ -222,9 +243,11 @@ class IncomeFormDetailScreen extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total Expenses', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Text('Total Expenses',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                         Text(formatZmw(form.totalExpenses),
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ],
@@ -239,7 +262,8 @@ class IncomeFormDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Attendance', style: Theme.of(context).textTheme.titleMedium),
+                  Text('Attendance',
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Text('Men: ${form.men}  •  Women: ${form.women}  •  '
                       'Children: ${form.children}  •  Total: ${form.attendanceTotal}'),
@@ -254,9 +278,22 @@ class IncomeFormDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Sign-off', style: Theme.of(context).textTheme.titleMedium),
+                  Text('Sign-off',
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  if (form.awaitingSignature.isNotEmpty && canManage && form.canEdit)
+                  if (mine.isNotEmpty && !canManage && form.canEdit)
+                    const Padding(
+                      key: Key('sign-own-line-note'),
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                          'You are named on this form. Check the figures above, then '
+                          'tap Sign on your line. Your signature says they are right.',
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                    ),
+                  if (form.awaitingSignature.isNotEmpty &&
+                      canManage &&
+                      form.canEdit)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
                       child: Text(
@@ -270,9 +307,15 @@ class IncomeFormDetailScreen extends ConsumerWidget {
                       role,
                       form.signerName(role),
                       form.signatureFor(role),
-                      onSign: canManage && form.canEdit
-                          ? () => showSignFormDialog(context, form, role)
-                          : null,
+                      onSign: !form.canEdit
+                          ? null
+                          : canManage
+                              ? () => showSignFormDialog(context, form, role)
+                              : mine.contains(role)
+                                  ? () => showSignFormDialog(
+                                      context, form, role,
+                                      ownLine: true)
+                                  : null,
                     ),
                 ],
               ),
@@ -303,7 +346,8 @@ class _Row extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,
       child: Container(
-        decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 4))),
+        decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: color, width: 4))),
         padding: const EdgeInsets.all(14),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -312,7 +356,10 @@ class _Row extends StatelessWidget {
               child: Text(
                 label,
                 style: emphasized
-                    ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)
+                    ? Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold)
                     : Theme.of(context).textTheme.bodyLarge,
               ),
             ),

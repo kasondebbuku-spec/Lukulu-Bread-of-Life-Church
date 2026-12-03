@@ -9,14 +9,19 @@ import '../../../repositories/repository_providers.dart';
 import 'signature_pad_field.dart';
 
 /// Lets one person sign a form that was saved without their signature.
+///
+/// With [ownLine], the person is signing the line Finance linked to their own
+/// account: the name on the form stays as it is.
 Future<void> showSignFormDialog(
-    BuildContext context, SundayIncomeForm form, SignOffRole role) async {
+    BuildContext context, SundayIncomeForm form, SignOffRole role,
+    {bool ownLine = false}) async {
   final messenger = ScaffoldMessenger.of(context);
   final signed = await showDialog<bool>(
     context: context,
     // A stray tap outside must not throw away a drawn signature.
     barrierDismissible: false,
-    builder: (context) => _SignFormDialog(form: form, role: role),
+    builder: (context) =>
+        _SignFormDialog(form: form, role: role, ownLine: ownLine),
   );
   if (signed == true) {
     messenger.showSnackBar(
@@ -25,10 +30,12 @@ Future<void> showSignFormDialog(
 }
 
 class _SignFormDialog extends ConsumerStatefulWidget {
-  const _SignFormDialog({required this.form, required this.role});
+  const _SignFormDialog(
+      {required this.form, required this.role, this.ownLine = false});
 
   final SundayIncomeForm form;
   final SignOffRole role;
+  final bool ownLine;
 
   @override
   ConsumerState<_SignFormDialog> createState() => _SignFormDialogState();
@@ -80,7 +87,10 @@ class _SignFormDialogState extends ConsumerState<_SignFormDialog> {
       final bytes = await _signature.toPngBytes();
       if (bytes == null) throw StateError('Draw the signature again.');
       await ref.read(incomeFormRepositoryProvider).sign(widget.form, widget.role,
-          name: name, signature: bytes, actor: actor);
+          name: name,
+          signature: bytes,
+          actor: actor,
+          writeName: !widget.ownLine);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -113,6 +123,7 @@ class _SignFormDialogState extends ConsumerState<_SignFormDialog> {
               TextField(
                 key: const Key('signer-name'),
                 controller: _name,
+                readOnly: widget.ownLine,
                 textCapitalization: TextCapitalization.words,
                 decoration:
                     const InputDecoration(labelText: 'Name of the person signing'),
