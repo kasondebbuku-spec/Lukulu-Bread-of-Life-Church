@@ -183,6 +183,9 @@ class IncomeFormRepository extends FirestoreRepository<SundayIncomeForm> {
     if (asksToSign(form, previous)) {
       alerts?.send(AlertType.signRequest, form.id);
     }
+    if (clearedSignatures.isNotEmpty) {
+      alerts?.send(AlertType.incomeFormChanged, form.id);
+    }
   }
 
   /// Whether saving [form] (over [previous], when it is an edit) leaves someone

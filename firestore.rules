@@ -261,7 +261,8 @@ service cloud.firestore {
     // finance may write them.
     function validPledge(d) {
       return d.keys().hasOnly(['userId', 'memberName', 'amount', 'madeOn', 'dueDate',
-                               'note', 'status', 'createdBy', 'createdAt', 'payments'])
+                               'note', 'status', 'createdBy', 'createdAt', 'payments', 'updatedAt'])
+        && (!('updatedAt' in d) || d.updatedAt is timestamp)
         && d.userId is string
         && d.get('payments', []) is list && d.get('payments', []).size() <= 200
         && (d.userId == '' || d.get('payments', []).size() == 0)
@@ -284,7 +285,10 @@ service cloud.firestore {
       allow update: if isSignedIn() && validPledge(request.resource.data)
         && (resource.data.userId == request.auth.uid || canManageGiving())
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['amount', 'dueDate', 'note', 'status', 'payments'])
+             .hasOnly(['amount', 'dueDate', 'note', 'status', 'payments', 'updatedAt'])
+        // The time of a change is the real time, so an alert about it is fresh.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+            || request.resource.data.updatedAt == request.time)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['payments'])
             || canManageGiving());
       allow delete: if isSignedIn()

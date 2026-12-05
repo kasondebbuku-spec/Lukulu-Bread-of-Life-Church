@@ -241,6 +241,58 @@ test('a form to sign: changed figures ask again, everyone signed asks nobody', a
   assert.deepEqual(told(), ['deacon']);
 });
 
+test('a changed income form tells the finance group who changed it, never an amount', async () => {
+  const form = {
+    date: at(0), service: 'morning', createdAt: at(300), updatedAt: at(1), total: 98765,
+    preparedBy: 'Mary Finance', checkedBy: 'Ruth Banda', checkedBySignature: '',
+  };
+  const { deps, told, sent } = setup({ income_forms: { f1: form } });
+  assert.equal((await ask(deps, 'deacon', 'income_form_changed', 'f1')).status, 403);
+  await ask(deps, 'finance', 'income_form_changed', 'f1');
+  assert.deepEqual(told(), ['admin', 'pastor']);
+  assert.match(sent[0].notification.body, /changed by Mary Finance.*signed again/);
+  assert.doesNotMatch(JSON.stringify(sent[0].notification), /98765|ZMW/);
+});
+
+test('a changed income form that is still fully signed is not announced', async () => {
+  const form = {
+    date: at(0), service: 'morning', updatedAt: at(1),
+    preparedBy: 'Mary Finance', preparedBySignature: 'SIG',
+  };
+  const { deps, sent } = setup({ income_forms: { f1: form } });
+  assert.equal((await ask(deps, 'finance', 'income_form_changed', 'f1')).status, 403);
+  assert.equal(sent.length, 0);
+});
+
+test('a new pledge tells the finance group, never the amount', async () => {
+  const pledge = { userId: 'member', memberName: 'Ruth Banda', amount: 4321, dueDate: at(-60 * 24 * 20), status: 'open', createdAt: at(1) };
+  const { deps, told, sent } = setup({ pledges: { p1: pledge } });
+  // Only the member themselves, or Finance or the Admin.
+  assert.equal((await ask(deps, 'elder', 'pledge_made', 'p1')).status, 403);
+  await ask(deps, 'member', 'pledge_made', 'p1');
+  assert.deepEqual(told(), ['admin', 'finance', 'pastor']);
+  assert.equal(sent[0].notification.title, 'New pledge');
+  assert.match(sent[0].notification.body, /^Ruth Banda · due /);
+  assert.doesNotMatch(JSON.stringify(sent[0].notification), /4321|ZMW/);
+});
+
+test('a pledge changed or cancelled says which, and who did it if not the member', async () => {
+  const pledge = { userId: 'member', memberName: 'Ruth Banda', amount: 4321, dueDate: at(0), status: 'cancelled', createdAt: at(600), updatedAt: at(1) };
+  const { deps, db, told, sent } = setup({ pledges: { p1: pledge } });
+  await ask(deps, 'member', 'pledge_changed', 'p1');
+  assert.equal(sent[0].notification.title, 'Pledge cancelled');
+  assert.doesNotMatch(sent[0].notification.body, /, by /);
+  assert.deepEqual(told(), ['admin', 'finance', 'pastor']);
+  // Finance changing it, later: named, and Finance is not told about itself.
+  db.data.pledges.p1 = { ...pledge, status: 'open', updatedAt: at(0) };
+  await ask(deps, 'finance', 'pledge_changed', 'p1');
+  assert.equal(sent[sent.length - 1].notification.title, 'Pledge changed');
+  assert.match(sent[sent.length - 1].notification.body, /, by Mary Finance$/);
+  // Too long ago to announce.
+  db.data.pledges.p1 = { ...pledge, updatedAt: at(60) };
+  assert.equal((await ask(deps, 'member', 'pledge_changed', 'p1')).status, 409);
+});
+
 test('asking for a role tells the Admin, at most once an hour', async () => {
   const { deps, db, told, sent } = setup();
   db.data.users.member = { name: 'Ruth Banda', role: 'member', requestedRoles: ['elder'] };

@@ -766,7 +766,12 @@ ministry report to review (Pastor, Admin), your report being reviewed (leaders),
 position waiting for approval (Admin), a prayer request the Pastor has shared with you
 (Elders, Deacons, Deaconesses), a Sunday income form being saved (Finance,
 Financial Oversight, Pastor, Admin), and a Sunday income form waiting for your
-signature (whoever's line is linked to their account). Notifications about money say who and when, never an amount,
+signature (whoever's line is linked to their account).
+
+Finance, Financial Oversight, the Pastor and the Admin are also told when:
+a member **makes a pledge**; a pledge is **changed or cancelled** (with who changed it,
+if it was not the member); and a Sunday income form is **changed so that it must be
+signed again** (with who changed it). Whoever did it is not told about their own change. Notifications about money say who and when, never an amount,
 because they can show on a locked screen.
 
 * Alerts are **per phone**. Signing out turns them off on that phone.

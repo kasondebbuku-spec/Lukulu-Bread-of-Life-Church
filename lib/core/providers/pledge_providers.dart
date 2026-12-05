@@ -5,10 +5,12 @@ import '../../models/pledge.dart';
 import '../../repositories/pledge_repository.dart';
 import '../../repositories/repository_providers.dart';
 import 'firebase_providers.dart';
+import 'push_providers.dart';
 import 'user_role_provider.dart';
 
 final pledgeRepositoryProvider = Provider<PledgeRepository>(
-  (ref) => PledgeRepository(ref.watch(firestoreProvider)),
+  (ref) => PledgeRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 
 /// The signed-in member's own pledges.

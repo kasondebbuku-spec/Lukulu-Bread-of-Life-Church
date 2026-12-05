@@ -83,6 +83,31 @@ function incomeFormSaved(form) {
   };
 }
 
+function incomeFormChanged(form, by) {
+  const service = form.service === 'evening' ? 'Evening' : 'Morning';
+  const who = by ? `, changed by ${snippet(by, 40)}` : '';
+  return {
+    title: 'Sunday income form changed',
+    body: `${dateText(form.date)} · ${service} service${who}. The figures changed, so it must be signed again.`,
+  };
+}
+
+function pledgeMade(p) {
+  return {
+    title: 'New pledge',
+    body: `${snippet(p.memberName, 50) || 'A member'} · due ${dateText(p.dueDate)}`,
+  };
+}
+
+function pledgeChanged(p, by) {
+  const cancelled = p.status === 'cancelled';
+  const who = by ? `, by ${snippet(by, 40)}` : '';
+  return {
+    title: cancelled ? 'Pledge cancelled' : 'Pledge changed',
+    body: `${snippet(p.memberName, 50) || 'A member'} · due ${dateText(p.dueDate)}${who}`,
+  };
+}
+
 function signRequest(form) {
   const service = form.service === 'evening' ? 'Evening' : 'Morning';
   return {
@@ -109,5 +134,6 @@ function newEvent(e) {
 
 module.exports = {
   snippet, dateText, newReport, reportReviewed, approvalNeeded, incomeFormSaved, signRequest,
+  incomeFormChanged, pledgeMade, pledgeChanged,
   announcement, newEvent, prayerShared, ROLE_LABELS,
 };

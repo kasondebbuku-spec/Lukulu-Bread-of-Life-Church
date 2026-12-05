@@ -106,6 +106,8 @@ class Pledge {
     );
   }
 
+  /// What a new pledge saves. (A change also stamps `updatedAt`, which the
+  /// alerts server reads; nothing in the app needs it.)
   Map<String, dynamic> toMap() => {
         'userId': userId,
         'memberName': memberName,

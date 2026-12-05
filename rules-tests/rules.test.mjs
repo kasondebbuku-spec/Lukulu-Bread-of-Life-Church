@@ -827,6 +827,21 @@ async function main() {
   await check('finance CANNOT add payments to a registered member\'s pledge', () =>
     assertFails(updateDoc(pledgeRef('finance1', 'pl_own'), { payments: [pay(500)] })));
 
+  console.log('\n--- A pledge change carries its time, for the alert ---');
+  for (const id of ['pl_t1', 'pl_t2', 'pl_t3', 'pl_t4']) await seedDoc('pledges/' + id, seeded('member1'));
+  await check('member CAN change their pledge, stamped with the time', () =>
+    assertSucceeds(updateDoc(pledgeRef('member1', 'pl_t1'), { amount: 600, updatedAt: serverTimestamp() })));
+  await check('member CAN cancel their pledge, stamped with the time', () =>
+    assertSucceeds(updateDoc(pledgeRef('member1', 'pl_t2'), { status: 'cancelled', updatedAt: serverTimestamp() })));
+  await check('a change CANNOT be stamped with a made-up time', () =>
+    assertFails(updateDoc(pledgeRef('member1', 'pl_t3'), { amount: 600, updatedAt: ts('2026-12-01') })));
+  await check('a change without a time still works (older app copies)', () =>
+    assertSucceeds(updateDoc(pledgeRef('member1', 'pl_t4'), { amount: 700 })));
+  await check('finance CAN change a member\'s pledge, stamped with the time', () =>
+    assertSucceeds(updateDoc(pledgeRef('finance1', 'pl_t4'), { dueDate: ts('2027-01-31'), updatedAt: serverTimestamp() })));
+  await check('another member CANNOT stamp someone else\'s pledge', () =>
+    assertFails(updateDoc(pledgeRef('member2', 'pl_t4'), { updatedAt: serverTimestamp() })));
+
   console.log('\n--- Signup role-escalation lockdown ---');
   await check('new user CAN self-signup as member', () =>
     assertSucceeds(setDoc(doc(ctxFor('newbie1'), 'users/newbie1'), { role: 'member', email: 'newbie1@test.com' })));

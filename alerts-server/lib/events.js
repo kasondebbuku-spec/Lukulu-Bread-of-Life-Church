@@ -21,6 +21,8 @@ const FINANCE_READERS = ['finance', 'oversight', 'pastor', 'admin'];
 const FORM_ENTRY_ROLES = ['finance', 'pastor', 'admin'];
 /** The sign-off lines of a Sunday Income Form, as its field names start. */
 const SIGN_LINES = ['preparedBy', 'checkedBy', 'collectedBy'];
+/** Who may keep giving records (and so make or change anyone's pledge). */
+const GIVING_ROLES = ['finance', 'admin'];
 
 class Refused extends Error {
   constructor(status, reason) {
@@ -125,6 +127,46 @@ const EVENTS = {
       once: `sign_request_${id}_${millis(when)}`,
       who: { uids: [...new Set(waiting)], exclude: [uid] },
       message: msg.signRequest(f),
+    };
+  },
+
+  // A form whose figures were changed, so its signatures were removed.
+  async income_form_changed({ db, id, uid, caller, now }) {
+    const f = await record(db, 'income_forms', id);
+    mustBe(hasAnyRole(caller, FORM_ENTRY_ROLES));
+    mustBeFresh(f.updatedAt, now);
+    const unsigned = SIGN_LINES.filter((line) =>
+      typeof f[line] === 'string' && f[line]
+      && !(typeof f[`${line}Signature`] === 'string' && f[`${line}Signature`]));
+    mustBe(unsigned.length > 0);
+    return {
+      once: `income_form_changed_${id}_${millis(f.updatedAt)}`,
+      who: { roles: FINANCE_READERS, exclude: [uid] },
+      message: msg.incomeFormChanged(f, caller.name),
+    };
+  },
+
+  // A member's own pledge, or one Finance entered for someone.
+  async pledge_made({ db, id, uid, caller, now }) {
+    const p = await record(db, 'pledges', id);
+    mustBe(p.userId === uid || hasAnyRole(caller, GIVING_ROLES));
+    mustBeFresh(p.createdAt, now);
+    return {
+      once: `pledge_made_${id}`,
+      who: { roles: FINANCE_READERS, exclude: [uid] },
+      message: msg.pledgeMade(p),
+    };
+  },
+
+  // A pledge's amount, due date or note changed, or it was cancelled.
+  async pledge_changed({ db, id, uid, caller, now }) {
+    const p = await record(db, 'pledges', id);
+    mustBe(p.userId === uid || hasAnyRole(caller, GIVING_ROLES));
+    mustBeFresh(p.updatedAt, now);
+    return {
+      once: `pledge_changed_${id}_${millis(p.updatedAt)}`,
+      who: { roles: FINANCE_READERS, exclude: [uid] },
+      message: msg.pledgeChanged(p, p.userId === uid ? '' : caller.name),
     };
   },
 
