@@ -91,6 +91,14 @@ async function handle(request, deps) {
     const uids = selectRecipients(users, alert.who);
     const result = await deliver(deps, uids, alert.message);
     log(`${type}: ${uids.length} people, ${result.devices} devices, ${result.sent} sent, ${result.removed} removed`);
+    // Keep what happened beside the record that stops a repeat, so a missing
+    // alert can be looked into later. Counts and Google's error names only.
+    try {
+      await marker.update({
+        people: uids.length, devices: result.devices, sent: result.sent,
+        removed: result.removed, errors: result.errors || [],
+      });
+    } catch (_) { /* the alert was sent; this note is only a help */ }
     return reply(200, { ok: true }, origin);
   } catch (e) {
     if (e instanceof Refused) {

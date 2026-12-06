@@ -41,6 +41,7 @@ function fakeDb(extra = {}, { failUsersList = false } = {}) {
             if (data[name][id]) throw Object.assign(new Error('exists'), { code: 6 });
             data[name][id] = value;
           },
+          async update(value) { Object.assign(data[name][id], value); },
           async delete() { delete data[name][id]; },
         }),
         async get() {
@@ -291,6 +292,16 @@ test('a pledge changed or cancelled says which, and who did it if not the member
   // Too long ago to announce.
   db.data.pledges.p1 = { ...pledge, updatedAt: at(60) };
   assert.equal((await ask(deps, 'member', 'pledge_changed', 'p1')).status, 409);
+});
+
+test('what happened is written beside the alert, never the words or the people', async () => {
+  const { deps, db } = setup({
+    income_forms: { f1: { date: at(0), service: 'morning', enteredBy: 'Mary Finance', enteredByUid: 'finance', createdAt: at(1) } },
+  });
+  await ask(deps, 'finance', 'income_form', 'f1');
+  const note = db.data.push_sent.income_form_f1;
+  assert.deepEqual([note.people, note.devices, note.sent, note.removed, note.errors], [2, 2, 2, 0, []]);
+  assert.deepEqual(Object.keys(note).sort(), ['at', 'by', 'devices', 'errors', 'people', 'removed', 'sent']);
 });
 
 test('asking for a role tells the Admin, at most once an hour', async () => {

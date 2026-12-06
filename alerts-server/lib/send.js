@@ -32,10 +32,12 @@ async function tokensFor(db, uids) {
  * @param {string} [link]
  */
 async function deliver({ db, messaging }, uids, message, link = SITE) {
-  if (!uids || uids.length === 0) return { devices: 0, sent: 0, removed: 0 };
+  if (!uids || uids.length === 0) return { devices: 0, sent: 0, removed: 0, errors: [] };
   const devices = await tokensFor(db, uids);
   let sent = 0;
   let removed = 0;
+  // Why sending failed, as Google names it, so a failure can be read afterwards.
+  const errors = new Set();
   for (const group of chunks(devices, 500)) {
     const res = await messaging.sendEachForMulticast({
       tokens: group.map((d) => d.token),
@@ -48,12 +50,13 @@ async function deliver({ db, messaging }, uids, message, link = SITE) {
     sent += res.successCount;
     const dead = [];
     res.responses.forEach((r, i) => {
+      if (!r.success && r.error) errors.add(String(r.error.code || 'unknown'));
       if (!r.success && r.error && DEAD_TOKEN_CODES.has(r.error.code)) dead.push(group[i].ref);
     });
     await Promise.all(dead.map((ref) => ref.delete()));
     removed += dead.length;
   }
-  return { devices: devices.length, sent, removed };
+  return { devices: devices.length, sent, removed, errors: [...errors] };
 }
 
 module.exports = { deliver, tokensFor, chunks, SITE };

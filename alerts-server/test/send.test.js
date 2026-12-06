@@ -53,8 +53,8 @@ test('chunks splits a list into groups of a given size', () => {
 test('sends nothing, and asks for nothing, when there is nobody to tell', async () => {
   const db = fakeDb([]);
   const messaging = fakeMessaging();
-  assert.deepEqual(await deliver({ db, messaging }, [], { title: 't', body: 'b' }), { devices: 0, sent: 0, removed: 0 });
-  assert.deepEqual(await deliver({ db, messaging }, undefined, { title: 't', body: 'b' }), { devices: 0, sent: 0, removed: 0 });
+  assert.deepEqual(await deliver({ db, messaging }, [], { title: 't', body: 'b' }), { devices: 0, sent: 0, removed: 0, errors: [] });
+  assert.deepEqual(await deliver({ db, messaging }, undefined, { title: 't', body: 'b' }), { devices: 0, sent: 0, removed: 0, errors: [] });
   assert.equal(db.queries.length, 0);
   assert.equal(messaging.calls.length, 0);
 });
@@ -68,7 +68,7 @@ test('sends to every device of the people named, and only theirs', async () => {
   ]);
   const messaging = fakeMessaging();
   const res = await deliver({ db, messaging }, ['ruth', 'joe'], { title: 'Hello', body: 'World' });
-  assert.deepEqual(res, { devices: 3, sent: 3, removed: 0 });
+  assert.deepEqual(res, { devices: 3, sent: 3, removed: 0, errors: [] });
   assert.equal(messaging.calls.length, 1);
   const call = messaging.calls[0];
   assert.deepEqual(call.tokens.sort(), ['laptop-ruth', 'phone-joe', 'phone-ruth']);
@@ -80,7 +80,7 @@ test('a person with no registered device is simply skipped', async () => {
   const db = fakeDb([{ token: 'a', uid: 'ruth' }]);
   const messaging = fakeMessaging();
   const res = await deliver({ db, messaging }, ['joe'], { title: 't', body: 'b' });
-  assert.deepEqual(res, { devices: 0, sent: 0, removed: 0 });
+  assert.deepEqual(res, { devices: 0, sent: 0, removed: 0, errors: [] });
   assert.equal(messaging.calls.length, 0);
 });
 
@@ -97,7 +97,8 @@ test('devices that no longer exist are removed; other failures are kept', async 
     flaky: 'messaging/internal-error',
   });
   const res = await deliver({ db, messaging }, ['u'], { title: 't', body: 'b' });
-  assert.deepEqual(res, { devices: 4, sent: 1, removed: 2 });
+  assert.deepEqual(res.errors.sort(), ['messaging/internal-error', 'messaging/invalid-registration-token', 'messaging/registration-token-not-registered']);
+  assert.deepEqual([res.devices, res.sent, res.removed], [4, 1, 2]);
   assert.deepEqual(db.deleted.sort(), ['bad-format', 'gone']);
 });
 
