@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/current_user_provider.dart';
 import '../../../core/providers/firebase_providers.dart';
+import '../../../core/providers/profile_picture_providers.dart';
 import '../../../core/providers/profile_providers.dart';
 import '../../../core/providers/user_profile_provider.dart';
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/member_avatar.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../models/phone_login.dart';
 import '../../../services/profile_service.dart';
@@ -29,6 +31,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _filled = false;
   bool _saving = false;
   String? _error;
+  bool _photoBusy = false;
+  String? _photoError;
 
   @override
   void dispose() {
@@ -74,6 +78,111 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  /// Chooses a photo (cut square and shrunk in the browser) and saves it.
+  Future<void> _choosePhoto() async {
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null || _photoBusy) return;
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      final jpeg = await ref.read(profilePicturePickerProvider)();
+      if (jpeg == null) return; // cancelled
+      await ref.read(profilePictureRepositoryProvider).save(uid, jpeg);
+      ref.invalidate(profilePictureProvider(uid));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Your photo is saved.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _photoError = e is StateError
+            ? e.message
+            : 'Could not save your photo. Check your connection and try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null || _photoBusy) return;
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      await ref.read(profilePictureRepositoryProvider).remove(uid);
+      ref.invalidate(profilePictureProvider(uid));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Your photo is removed.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _photoError =
+            'Could not remove your photo. Check your connection and try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  /// The photo, with buttons to add, change or remove it, and who can see it.
+  Widget _photoSection(String name) {
+    final uid = ref.watch(currentUserIdProvider);
+    final has = uid != null &&
+        ref.watch(profilePictureProvider(uid)).valueOrNull != null;
+    return Column(
+      key: const Key('photo-section'),
+      children: [
+        MemberAvatar(
+            uid: uid ?? '',
+            name: name,
+            radius: 52,
+            backgroundColor: AppColors.primary),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            OutlinedButton.icon(
+              key: const Key('choose-photo'),
+              onPressed: _photoBusy ? null : _choosePhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: Text(_photoBusy
+                  ? 'Saving...'
+                  : has
+                      ? 'Change photo'
+                      : 'Add a photo'),
+            ),
+            if (has)
+              TextButton(
+                key: const Key('remove-photo'),
+                onPressed: _photoBusy ? null : _removePhoto,
+                child: const Text('Remove photo'),
+              ),
+          ],
+        ),
+        if (_photoError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_photoError!,
+                key: const Key('photo-error'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        const SizedBox(height: 6),
+        const Text(
+            'Your photo helps the church know who is who. Only you and the people who keep the Members Directory (Admin, Secretariat, Hospitality and the Pastor) can see it. You can remove it at any time.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+
   void _open(Widget screen) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
@@ -105,6 +214,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          _photoSection(_name.text.isEmpty
+                              ? (data['name'] as String? ?? '')
+                              : _name.text),
                           if (loginPhone != null)
                             Text('You log in with ${prettyPhone(loginPhone)}',
                                 key: const Key('login-line'))

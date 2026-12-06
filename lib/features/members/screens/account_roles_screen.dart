@@ -4,6 +4,7 @@ import '../../../core/providers/auth_providers.dart';
 import '../../../core/providers/firebase_providers.dart';
 import '../../../core/providers/ministry_providers.dart';
 import '../../../core/providers/user_role_provider.dart';
+import '../../../core/widgets/member_avatar.dart';
 import '../../../models/ministry_position.dart';
 import '../../../models/phone_login.dart';
 import '../../../models/role_request.dart';
@@ -104,6 +105,8 @@ class AccountRolesScreen extends ConsumerWidget {
                   'Members create their own sign-in accounts. Assign more than one role when responsibilities overlap. Hospitality registers people in the church directory; Financial Oversight can view financial records without editing them.')),
           for (final account in items)
             ListTile(
+              leading: MemberAvatar(
+                  uid: account.id, name: account.name, enlargeOnTap: true),
               title: Text(account.label),
               subtitle: Text(account.access.label),
               trailing: const Icon(Icons.edit_outlined),
@@ -267,6 +270,8 @@ class _PendingRequests extends ConsumerWidget {
             for (final (account, role) in requests)
               ListTile(
                 key: ValueKey('request-${account.id}-${role.name}'),
+                leading: MemberAvatar(
+                    uid: account.id, name: account.name, enlargeOnTap: true),
                 title: Text(account.label),
                 subtitle: Text([
                   'Wants to be ${role.label}',

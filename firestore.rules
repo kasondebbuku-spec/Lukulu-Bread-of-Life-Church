@@ -521,6 +521,21 @@ service cloud.firestore {
       allow create, update: if canManageEvents() && validEvent(request.resource.data);
       allow delete: if canManageEvents();
     }
+    // A member's own photo, so the church knows who is who. Only the member and
+    // those who keep the Members Directory can see it; only the member puts one up
+    // or changes it (a small JPEG, kept as text). The member can take it down, and
+    // so can the Admin.
+    match /profile_pictures/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || canManageMembers());
+      allow create, update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 250000
+        && request.resource.data.contentType == 'image/jpeg'
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+    }
     match /event_pictures/{id} {
       allow read: if isSignedIn();
       allow create, update: if canManageEvents()

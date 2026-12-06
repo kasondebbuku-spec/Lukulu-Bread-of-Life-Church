@@ -105,6 +105,19 @@ changing the contact number does **not** change the number you log in with.
 
 A leader who has not given a number sees a gold reminder on Home until they add one.
 
+**Your photo.** At the top of **My profile**, tap **Add a photo** and choose a picture
+(from the gallery, or take one with the camera on a phone). The middle of the picture is
+cut out as a square and made small automatically; nothing is uploaded except that
+small copy. **Change photo** replaces it and **Remove photo** takes it away, at any time.
+The photo shows in your round picture at the top of Home.
+
+**Who can see it:** only you, and the people who keep the **Members Directory**
+(Admin, Secretariat, Hospitality and the Pastor), so the church knows who is who.
+They see it in the **Members Directory** and where the **Admin gives roles** (tap the
+round photo to see it larger). Other members, and leaders in general, cannot see it. The
+Admin can take a photo down if it is not suitable. Photos are kept in the church's
+database, not in a separate file store.
+
 ### Change your password
 While you are logged in:
 1. Open your account menu (the round initial at the top of **Home**, or your name at

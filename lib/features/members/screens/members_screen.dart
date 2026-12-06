@@ -6,6 +6,7 @@ import '../../../core/providers/user_role_provider.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/member_avatar.dart';
 import '../../../core/widgets/warning_box.dart';
 import '../../../models/member.dart';
 import '../../../repositories/repository_providers.dart';
@@ -152,8 +153,12 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: ListTile(
-        leading: CircleAvatar(
-            child: Icon(entry.isLeader ? Icons.star_outline : Icons.person)),
+        leading: MemberAvatar(
+          uid: entry.account?.id ?? '',
+          name: entry.name,
+          enlargeOnTap: true,
+          fallback: Icon(entry.isLeader ? Icons.star_outline : Icons.person),
+        ),
         title: Text(entry.name),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -11,8 +11,11 @@ import 'package:web/web.dart' as web;
 /// and shrunk here in the browser; nothing is sent until the event is saved.
 ///
 /// It is drawn on a white page first, because a JPEG has no see-through parts,
-/// and made smaller (then a little less sharp) until it fits.
-Future<Uint8List?> pickPictureAsJpeg({int maxBytes = 450 * 1000}) {
+/// and made smaller (then a little less sharp) until it fits. [maxSide] is the
+/// longest side it may keep. With [square], the middle of the picture is cut out
+/// as a square first, which is what a profile photo wants.
+Future<Uint8List?> pickPictureAsJpeg(
+    {int maxBytes = 450 * 1000, int maxSide = 1280, bool square = false}) {
   final completer = Completer<Uint8List?>();
   final input = web.HTMLInputElement()
     ..type = 'file'
@@ -31,17 +34,22 @@ Future<Uint8List?> pickPictureAsJpeg({int maxBytes = 450 * 1000}) {
       finish(null, StateError('That picture could not be read.'));
       return;
     }
-    var side = 1280;
+    // What is kept of the picture: all of it, or its middle as a square.
+    final keepW = square ? math.min(width, height) : width;
+    final keepH = square ? math.min(width, height) : height;
+    final fromX = (width - keepW) / 2, fromY = (height - keepH) / 2;
+    var side = maxSide;
     for (var attempt = 0; attempt < 6; attempt++) {
-      final scale = math.min(1.0, side / math.max(width, height));
-      final w = (width * scale).round(), h = (height * scale).round();
+      final scale = math.min(1.0, side / math.max(keepW, keepH));
+      final w = (keepW * scale).round(), h = (keepH * scale).round();
       final canvas = web.HTMLCanvasElement()
         ..width = w
         ..height = h;
       final context = canvas.getContext('2d') as web.CanvasRenderingContext2D;
       context.fillStyle = 'white'.toJS;
       context.fillRect(0, 0, w, h);
-      context.drawImage(image, 0, 0, w.toDouble(), h.toDouble());
+      context.drawImage(image, fromX, fromY, keepW.toDouble(), keepH.toDouble(), 0, 0,
+          w.toDouble(), h.toDouble());
       for (final quality in const [0.85, 0.72, 0.6]) {
         final url = canvas.toDataURL('image/jpeg', quality.toJS);
         final bytes = base64Decode(url.substring(url.indexOf(',') + 1));

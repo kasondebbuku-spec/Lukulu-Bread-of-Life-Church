@@ -287,6 +287,51 @@ async function main() {
   await check('a linked member CANNOT save a whole form', () =>
     assertFails(setDoc(doc(ctxFor('member1'), 'income_forms/ln1'), { ...linkedForm, checkedBySignature: 'X' })));
 
+  console.log('\n--- Profile photos ---');
+  const photo = (extra = {}) => ({ data: 'AAAA', contentType: 'image/jpeg', updatedAt: serverTimestamp(), ...extra });
+  const photoRef = (who, id) => doc(ctxFor(who), 'profile_pictures/' + id);
+  await seedDoc('profile_pictures/member2', { data: 'BBBB', contentType: 'image/jpeg', updatedAt: Timestamp.now() });
+  await check('a member CAN put up their own photo', () =>
+    assertSucceeds(setDoc(photoRef('member1', 'member1'), photo())));
+  await check('a member CAN change their own photo', () =>
+    assertSucceeds(setDoc(photoRef('member1', 'member1'), photo({ data: 'CCCC' }))));
+  await check('a member CANNOT put up a photo in someone else\'s name', () =>
+    assertFails(setDoc(photoRef('member1', 'member2'), photo())));
+  await check('not even an Admin can put up a photo for someone', () =>
+    assertFails(setDoc(photoRef('admin1', 'member3'), photo())));
+  await check('a photo CANNOT be too large', () =>
+    assertFails(setDoc(photoRef('member1', 'member1'), photo({ data: 'A'.repeat(250001) }))));
+  await check('a photo CANNOT be empty', () =>
+    assertFails(setDoc(photoRef('member1', 'member1'), photo({ data: '' }))));
+  await check('a photo CANNOT be anything but a JPEG', () =>
+    assertFails(setDoc(photoRef('member1', 'member1'), photo({ contentType: 'text/html' }))));
+  await check('a photo CANNOT carry extra fields', () =>
+    assertFails(setDoc(photoRef('member1', 'member1'), photo({ note: 'x' }))));
+  await check('a photo CANNOT be stamped with a made-up time', () =>
+    assertFails(setDoc(photoRef('member1', 'member1'), photo({ updatedAt: Timestamp.fromDate(new Date('2026-01-01')) }))));
+  await check('a member CAN see their own photo', () =>
+    assertSucceeds(getDoc(photoRef('member1', 'member1'))));
+  for (const who of ['admin1', 'secretariat1', 'hospitality1', 'pastor1']) {
+    await check(`${who} CAN see a member's photo (they keep the Members Directory)`, () =>
+      assertSucceeds(getDoc(photoRef(who, 'member2'))));
+  }
+  for (const who of ['member1', 'elder1', 'finance1', 'oversight1']) {
+    await check(`${who} CANNOT see someone else's photo`, () =>
+      assertFails(getDoc(photoRef(who, 'member2'))));
+  }
+  await check('someone not signed in CANNOT see a photo', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'profile_pictures/member2'))));
+  await check('photos CANNOT be listed by an ordinary member', () =>
+    assertFails(getDocs(collection(ctxFor('member1'), 'profile_pictures'))));
+  await check('the Secretariat CANNOT delete a member\'s photo', () =>
+    assertFails(deleteDoc(photoRef('secretariat1', 'member2'))));
+  await check('a member CANNOT delete someone else\'s photo', () =>
+    assertFails(deleteDoc(photoRef('member1', 'member2'))));
+  await check('a member CAN remove their own photo', () =>
+    assertSucceeds(deleteDoc(photoRef('member1', 'member1'))));
+  await check('an Admin CAN take down a photo', () =>
+    assertSucceeds(deleteDoc(photoRef('admin1', 'member2'))));
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });

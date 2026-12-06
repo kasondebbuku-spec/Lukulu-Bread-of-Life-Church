@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/member_avatar.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../account/screens/change_password_screen.dart';
 import '../../account/screens/profile_screen.dart';
@@ -72,13 +73,8 @@ class DashboardHeader extends StatelessWidget {
                 value: 'password', child: Text('Change password')),
             const PopupMenuItem(value: 'logout', child: Text('Logout')),
           ],
-          child: CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColors.primary,
-            child: Text(userName.isEmpty ? '?' : userName[0].toUpperCase(),
-                style: const TextStyle(
-                    color: AppColors.secondaryLight, fontWeight: FontWeight.w700)),
-          ),
+          child: MemberAvatar(
+              name: userName, radius: 22, backgroundColor: AppColors.primary),
         ),
       ],
     );
