@@ -7,7 +7,7 @@
 // the server send their own text, or choose who gets it.
 
 const {
-  hasAnyRole, askedRoles, prayerShareRoles, rolesOf, LEADER_ROLES,
+  hasAnyRole, isLeader, askedRoles, prayerShareRoles, rolesOf, LEADER_ROLES,
 } = require('./recipients');
 const msg = require('./messages');
 
@@ -198,7 +198,8 @@ const EVENTS = {
 
   async event({ db, id, uid, caller, now }) {
     const e = await record(db, 'events', id);
-    mustBe(hasAnyRole(caller, EVENT_ROLES));
+    // Any leader may post an event, and only the one who added it asks for the alert.
+    mustBe(isLeader(caller) && (!e.createdByUid || e.createdByUid === uid));
     mustBeFresh(e.createdAt, now);
     return {
       once: `event_${id}`,

@@ -176,11 +176,11 @@ test('only those allowed to post can have a post announced', async () => {
     announcements: { a1: { title: 't', content: 'c', targetAudience: 'all', createdAt: at(1) } },
     events: { e1: { title: 't', createdAt: at(1) } },
   });
+  // Announcements: leadership only. Events: any leader, but never a plain member.
   for (const uid of ['member', 'finance']) {
     assert.equal((await ask(deps, uid, 'announcement', 'a1')).status, 403, uid);
-    assert.equal((await ask(deps, uid, 'event', 'e1')).status, 403, uid);
   }
-  assert.equal((await ask(deps, 'elder', 'event', 'e1')).status, 403);
+  assert.equal((await ask(deps, 'member', 'event', 'e1')).status, 403);
   assert.equal(sent.length, 0);
 });
 
@@ -335,6 +335,24 @@ test('a saved income form tells the finance group to check the financial standin
   });
   await ask(deps, 'finance', 'income_form', 'f1');
   assert.match(sent[0].notification.body, /check the financial standing/);
+});
+
+test('any leader\'s event tells everyone, but only the leader who added it can ask', async () => {
+  const event = { title: 'Prayer night', date: at(0), location: 'Hall', createdAt: at(1), createdByUid: 'deacon' };
+  const { deps, told } = setup({ events: { e1: event } });
+  assert.equal((await ask(deps, 'member', 'event', 'e1')).status, 403, 'a plain member');
+  assert.equal((await ask(deps, 'elder', 'event', 'e1')).status, 403, 'a leader who did not add it');
+  await ask(deps, 'deacon', 'event', 'e1');
+  assert.ok(told().includes('member') && told().includes('elder') && !told().includes('deacon'));
+});
+
+test('an event with no adder recorded, or a leader by ministry position alone', async () => {
+  const { deps, db } = setup({
+    events: { old: { title: 'Old', date: at(0), createdAt: at(1) }, choir: { title: 'Choir', date: at(0), createdAt: at(1), createdByUid: 'singer' } },
+  });
+  db.data.users.singer = { name: 'Grace', role: 'member', positions: { choir: { ministry: 'Choir', title: 'Leader' } } };
+  assert.equal((await ask(deps, 'elder', 'event', 'old')).status, 200);
+  assert.equal((await ask(deps, 'singer', 'event', 'choir')).status, 200);
 });
 
 test('asking for a role tells the Admin, at most once an hour', async () => {

@@ -118,8 +118,10 @@ async function main() {
     assertSucceeds(setDoc(doc(ctxFor('pastor1'), 'events/by-pastor'), { title: 'Service' })));
   await check('pastor CANNOT change other accounts\' roles', () =>
     assertFails(updateDoc(doc(ctxFor('pastor1'), 'users/member1'), { roles: ['admin'] })));
-  await check('elder CANNOT create an event', () =>
-    assertFails(setDoc(doc(ctxFor('elder1'), 'events/by-elder'), { title: 'Service' })));
+  await check('elder CAN create an event, saying it was theirs', () =>
+    assertSucceeds(setDoc(doc(ctxFor('elder1'), 'events/by-elder'), { title: 'Service', createdByUid: 'elder1' })));
+  await check('elder CANNOT create an event without saying who added it', () =>
+    assertFails(setDoc(doc(ctxFor('elder1'), 'events/by-elder2'), { title: 'Service' })));
   await check('elder CANNOT register a directory member', () =>
     assertFails(setDoc(doc(ctxFor('elder1'), 'members/by-elder'), { name: 'Visitor' })));
   await check('hospitality CAN register a directory member', () =>
@@ -332,6 +334,67 @@ async function main() {
   await check('an Admin CAN take down a photo', () =>
     assertSucceeds(deleteDoc(photoRef('admin1', 'member2'))));
 
+  console.log('\n--- Any leader can add events ---');
+  const ldRef = (who, id) => doc(ctxFor(who), `events/${id}`);
+  const mine = (who, extra = {}) => ({ title: 'Prayer night', createdByUid: who, ...extra });
+  const leaders = ['elder1', 'finance1', 'oversight1', 'hospitality1'];
+  for (const who of leaders) {
+    await check(`${who} CAN add an event`, () =>
+      assertSucceeds(setDoc(ldRef(who, `ld-${who}`), mine(who))));
+  }
+  await check('a plain member CANNOT add an event', () =>
+    assertFails(setDoc(ldRef('member1', 'ld-member1'), mine('member1'))));
+  await check('someone signed out CANNOT add an event', () =>
+    assertFails(setDoc(doc(testEnv.unauthenticatedContext().firestore(), 'events/ld-anon'), mine('x'))));
+  await check('a leader CANNOT add an event in someone else\'s name', () =>
+    assertFails(setDoc(ldRef('elder1', 'ld-fake'), mine('finance1'))));
+  await check('a leader CAN change their own event', () =>
+    assertSucceeds(updateDoc(ldRef('elder1', 'ld-elder1'), { title: 'Prayer night (moved)' })));
+  await check('a leader CANNOT change another leader\'s event', () =>
+    assertFails(updateDoc(ldRef('elder1', 'ld-finance1'), { title: 'Changed' })));
+  await check('a leader CANNOT take over an event by changing who added it', () =>
+    assertFails(updateDoc(ldRef('elder1', 'ld-finance1'), { createdByUid: 'elder1' })));
+  await check('a leader CANNOT change who added their own event', () =>
+    assertFails(updateDoc(ldRef('elder1', 'ld-elder1'), { createdByUid: 'finance1' })));
+  await check('a leader CANNOT delete another leader\'s event', () =>
+    assertFails(deleteDoc(ldRef('elder1', 'ld-finance1'))));
+  await check('a plain member CANNOT change a leader\'s event', () =>
+    assertFails(updateDoc(ldRef('member1', 'ld-elder1'), { title: 'Changed' })));
+  await check('the Pastor CAN change any leader\'s event', () =>
+    assertSucceeds(updateDoc(ldRef('pastor1', 'ld-oversight1'), { title: 'Corrected by the Pastor' })));
+  await check('the Secretariat CAN change any leader\'s event', () =>
+    assertSucceeds(updateDoc(ldRef('secretariat1', 'ld-hospitality1'), { title: 'Corrected by the Secretariat' })));
+  await check('the Admin CAN delete any leader\'s event', () =>
+    assertSucceeds(deleteDoc(ldRef('admin1', 'ld-oversight1'))));
+  await check('a leader CAN delete their own event', () =>
+    assertSucceeds(deleteDoc(ldRef('finance1', 'ld-finance1'))));
+  await check('an event added before who-added was recorded stays with the managers', async () => {
+    await seedDoc('events/old-one', { title: 'Old event' });
+    await assertFails(updateDoc(ldRef('elder1', 'old-one'), { title: 'Changed' }));
+    await assertFails(deleteDoc(ldRef('elder1', 'old-one')));
+    await assertSucceeds(updateDoc(ldRef('pastor1', 'old-one'), { title: 'Changed by the Pastor' }));
+  });
+  const withPicture = (who, id, event = { title: 'With picture', hasPicture: true, createdByUid: who }) => {
+    const db = ctxFor(who);
+    const batch = writeBatch(db);
+    batch.set(doc(db, `events/${id}`), event);
+    batch.set(doc(db, `event_pictures/${id}`), { data: 'AAAA', contentType: 'image/jpeg', updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await check('a leader CAN add an event with its picture', () =>
+    assertSucceeds(withPicture('elder1', 'ld-pic-elder')));
+  await check('a leader CANNOT put a picture on an event that is not theirs', () => {
+    const db = ctxFor('finance1');
+    return assertFails(setDoc(doc(db, 'event_pictures/ld-pic-elder'), { data: 'BBBB', contentType: 'image/jpeg', updatedAt: serverTimestamp() }));
+  });
+  await check('a leader CAN delete their own event together with its picture', () => {
+    const db = ctxFor('elder1');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'events/ld-pic-elder'));
+    batch.delete(doc(db, 'event_pictures/ld-pic-elder'));
+    return assertSucceeds(batch.commit());
+  });
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });
@@ -339,10 +402,8 @@ async function main() {
     await check(`${who} CAN add an event with a secure link`, () =>
       assertSucceeds(setDoc(evRef(who, `lk-${who}`), withLink('https://forms.gle/abc123'))));
   }
-  for (const who of ['elder1', 'finance1', 'member1']) {
-    await check(`${who} CANNOT add an event with a link`, () =>
-      assertFails(setDoc(evRef(who, `lk-${who}`), withLink('https://forms.gle/abc123'))));
-  }
+  await check('member CANNOT add an event with a link', () =>
+    assertFails(setDoc(evRef('member1', 'lk-member1'), { ...withLink('https://forms.gle/abc123'), createdByUid: 'member1' })));
   for (const [why, link] of [
     ['a plain http link', 'http://forms.gle/abc'],
     ['a javascript link', 'javascript:alert(1)'],
@@ -1208,6 +1269,10 @@ async function main() {
 
   await check('a leader CAN send a report for their own ministry', () =>
     assertSucceeds(addDoc(reports('leader1'), report('leader1'))));
+  await check('a ministry leader (a position, no church role) CAN add an event', () =>
+    assertSucceeds(setDoc(doc(ctxFor('leader1'), 'events/by-ministry-leader'), { title: 'Choir practice', createdByUid: 'leader1' })));
+  await check('a ministry leader CAN delete their own event', () =>
+    assertSucceeds(deleteDoc(doc(ctxFor('leader1'), 'events/by-ministry-leader'))));
   await check('a leader CANNOT report for a ministry they do not hold a position in', () =>
     assertFails(addDoc(reports('leader1'), report('leader1', { ministryKey: 'women-of-integrity', ministry: 'Women of Integrity', position: 'Secretary' }))));
   await check('a report CANNOT claim a different title than the one approved', () =>

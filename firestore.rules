@@ -512,14 +512,24 @@ service cloud.firestore {
     // sent to) and a flag that it has a picture. The picture is kept in its own
     // record, which can exist only together with its event.
     function validEvent(d) {
-      return (!('registerLink' in d)
+      return (!('createdByUid' in d) || d.createdByUid is string)
+        && (!('registerLink' in d)
           || (d.registerLink is string && d.registerLink.matches('^https://[^\\s]{4,490}$')))
         && (!('hasPicture' in d) || d.hasPicture is bool);
     }
+    // Any leader (a church role or a ministry position) may add an event, and
+    // changes or deletes the ones they added. The Admin, Secretariat and Pastor
+    // manage every event. An event records who added it, and that never changes.
+    function addedByMe(d) { return d.get('createdByUid', '') == request.auth.uid; }
     match /events/{id} {
       allow read: if isSignedIn();
-      allow create, update: if canManageEvents() && validEvent(request.resource.data);
-      allow delete: if canManageEvents();
+      allow create: if validEvent(request.resource.data)
+        && (!('createdByUid' in request.resource.data) || addedByMe(request.resource.data))
+        && (canManageEvents() || (isLeaderAccount() && addedByMe(request.resource.data)));
+      allow update: if validEvent(request.resource.data)
+        && request.resource.data.get('createdByUid', '') == resource.data.get('createdByUid', '')
+        && (canManageEvents() || (isLeaderAccount() && addedByMe(resource.data)));
+      allow delete: if canManageEvents() || (isLeaderAccount() && addedByMe(resource.data));
     }
     // A member's own photo, so the church knows who is who. Only the member and
     // those who keep the Members Directory can see it; only the member puts one up
@@ -538,7 +548,9 @@ service cloud.firestore {
     }
     match /event_pictures/{id} {
       allow read: if isSignedIn();
-      allow create, update: if canManageEvents()
+      allow create, update: if (canManageEvents()
+            || (isLeaderAccount()
+                && getAfter(/databases/$(database)/documents/events/$(id)).data.get('createdByUid', '') == request.auth.uid))
         && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
         && request.resource.data.data is string
         && request.resource.data.data.size() > 0
@@ -546,7 +558,9 @@ service cloud.firestore {
         && request.resource.data.contentType == 'image/jpeg'
         && request.resource.data.updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/events/$(id));
-      allow delete: if canManageEvents();
+      allow delete: if canManageEvents()
+        || (isLeaderAccount()
+            && get(/databases/$(database)/documents/events/$(id)).data.get('createdByUid', '') == request.auth.uid);
     }
 
     // 'leaders'-only announcements are hidden from plain members server-side,

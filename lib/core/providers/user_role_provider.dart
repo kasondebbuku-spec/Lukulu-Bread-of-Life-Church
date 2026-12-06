@@ -156,6 +156,18 @@ class UserAccess {
       hasPosition || roles.any((r) => r != UserRole.member);
   bool get canManageAttendance => roles.any((r) => r.canManageAttendance);
   bool get canManageEvents => roles.any((r) => r.canManageEvents);
+
+  /// Any leader may add an event (and change or delete the ones they added).
+  /// [canManageEvents] is for every event, whoever added it.
+  bool get canAddEvents => isLeaderAccount;
+
+  /// Whether this person may change or delete an event that [addedByUid] added.
+  bool canEditEvent({required String addedByUid, required String? myUid}) =>
+      canManageEvents ||
+      (canAddEvents &&
+          addedByUid.isNotEmpty &&
+          myUid != null &&
+          addedByUid == myUid);
   bool get canPostAnnouncements => roles.any((r) => r.canPostAnnouncements);
   bool get canSeeAllPrayerRequests =>
       roles.any((r) => r.canSeeAllPrayerRequests);

@@ -612,9 +612,13 @@ different counts, the Tracker says so: check them if they are for the same
 service. The Finance Officer can read the Tracker for this, but cannot change
 counts typed into it.
 
-**Events** (everyone views; Pastor, Secretariat and Admin manage). Tap **+** to add an
-event with a title, date and location. Upcoming events also appear on Home. Two
-extras are optional:
+**Events** (everyone views; **any leader** can add one). Tap **+** to add an event with
+a title, date and location. Upcoming events also appear on Home. Everyone gets a phone
+alert about a new event. "Any leader" means anyone with a church role (Pastor, Elder,
+Deacon, Deaconess, Secretariat, Finance, Hospitality, Financial Oversight, Admin) or a
+ministry position. A leader can **change or delete the events they added**; the
+**Pastor, Secretariat and Admin** can change or delete **every** event, including
+older ones. Plain members only view. Two extras are optional:
 
 - **Picture:** choose a poster or flyer. It is shrunk on your device before it is
   saved, so a large photo is fine. Anyone can tap the event to see it, and tap the

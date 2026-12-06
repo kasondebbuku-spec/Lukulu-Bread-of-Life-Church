@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/firebase_providers.dart';
 import '../../../core/providers/user_role_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_format.dart';
@@ -43,6 +44,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
               date: draft.date,
               location: draft.location,
               registerLink: draft.registerLink,
+              createdByUid: ref.read(authStateChangesProvider).valueOrNull?.uid ?? '',
             ),
             picture: draft.picture,
           ),
@@ -80,10 +82,13 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canEdit = ref.watch(userRoleProvider).maybeWhen(
-          data: (role) => role.canManageEvents,
-          orElse: () => false,
-        );
+    final access = ref.watch(userRoleProvider).valueOrNull ?? UserAccess.member;
+    final me = ref.watch(authStateChangesProvider).valueOrNull?.uid;
+    // Any leader adds events; each can change their own, and the Admin,
+    // Secretariat and Pastor can change any.
+    final canAdd = access.canAddEvents;
+    bool canEditEvent(ChurchEvent e) =>
+        access.canEditEvent(addedByUid: e.createdByUid, myUid: me);
     final eventsAsync = ref.watch(eventsProvider);
 
     return Scaffold(
@@ -115,7 +120,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ...upcoming.map((e) => _EventCard(
                       event: e,
                       isPast: false,
-                      canEdit: canEdit,
+                      canEdit: canEditEvent(e),
                       onOpen: () => _open(e),
                       onEdit: () => _edit(e),
                       onDelete: () => _deleteEvent(e.id),
@@ -132,7 +137,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ...past.map((e) => _EventCard(
                       event: e,
                       isPast: true,
-                      canEdit: canEdit,
+                      canEdit: canEditEvent(e),
                       onOpen: () => _open(e),
                       onEdit: () => _edit(e),
                       onDelete: () => _deleteEvent(e.id),
@@ -144,7 +149,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text('Error: $error')),
       ),
-      floatingActionButton: canEdit
+      floatingActionButton: canAdd
           ? FloatingActionButton(
               onPressed: _showAddDialog,
               child: const Icon(Icons.add),

@@ -51,6 +51,40 @@ void main() {
     expect(access.canManageEvents, isTrue);
     expect(access.isAdmin, isFalse);
   });
+  test('Every leader may add events, but only some may manage them all', () {
+    for (final role in [
+      'elder', 'deacon', 'deaconess', 'pastor', 'finance', 'secretariat',
+      'hospitality', 'oversight', 'admin',
+    ]) {
+      expect(
+          UserAccess.fromData({'roles': [role]}).canAddEvents, isTrue,
+          reason: role);
+    }
+    expect(UserAccess.member.canAddEvents, isFalse);
+    // A ministry position alone makes someone a leader.
+    final choir = UserAccess.fromData({
+      'role': 'member',
+      'positions': {
+        'choir': {'ministry': 'Choir', 'title': 'Leader'}
+      },
+    });
+    expect(choir.canAddEvents, isTrue);
+    expect(choir.canManageEvents, isFalse);
+  });
+
+  test('A leader changes their own events; the managers change them all', () {
+    final elder = UserAccess.fromData({'roles': ['elder']});
+    expect(elder.canEditEvent(addedByUid: 'me', myUid: 'me'), isTrue);
+    expect(elder.canEditEvent(addedByUid: 'someone', myUid: 'me'), isFalse);
+    // Older events have nobody recorded: managers only.
+    expect(elder.canEditEvent(addedByUid: '', myUid: 'me'), isFalse);
+    expect(elder.canEditEvent(addedByUid: 'me', myUid: null), isFalse);
+    final pastor = UserAccess.fromData({'roles': ['pastor']});
+    expect(pastor.canEditEvent(addedByUid: 'someone', myUid: 'me'), isTrue);
+    expect(pastor.canEditEvent(addedByUid: '', myUid: 'me'), isTrue);
+    expect(UserAccess.member.canEditEvent(addedByUid: 'me', myUid: 'me'), isFalse);
+  });
+
   test('Other leadership roles still have no finance or directory access', () {
     for (final role in ['elder', 'deacon', 'deaconess']) {
       final access = UserAccess.fromData({

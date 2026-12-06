@@ -19,6 +19,14 @@ function rolesOf(user) {
   return [typeof user.role === 'string' && user.role ? user.role : 'member'];
 }
 
+/** A church role or a ministry position: anyone but a plain member. */
+function isLeader(user) {
+  if (!user) return false;
+  if (user.positions && typeof user.positions === 'object'
+      && Object.keys(user.positions).length > 0) return true;
+  return rolesOf(user).some((r) => r !== 'member');
+}
+
 function hasAnyRole(user, wanted) {
   const have = rolesOf(user);
   return wanted.some((r) => have.includes(r));
@@ -79,6 +87,6 @@ function selectRecipients(users, who) {
 }
 
 module.exports = {
-  rolesOf, hasAnyRole, selectRecipients, askedRoles, newRequests, prayerShareRoles,
+  rolesOf, hasAnyRole, isLeader, selectRecipients, askedRoles, newRequests, prayerShareRoles,
   LEADER_ROLES, NON_MEMBER_ROLES,
 };

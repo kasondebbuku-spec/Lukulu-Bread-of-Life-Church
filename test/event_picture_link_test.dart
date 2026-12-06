@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+// ignore_for_file: subtype_of_sealed_class
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:church_cms/core/providers/admin_contact_providers.dart';
 import 'package:church_cms/core/providers/event_picture_providers.dart';
+import 'package:church_cms/core/providers/firebase_providers.dart';
 import 'package:church_cms/core/providers/user_role_provider.dart';
 import 'package:church_cms/core/theme/app_theme.dart';
 import 'package:church_cms/features/events/screens/event_detail_screen.dart';
@@ -22,6 +25,7 @@ ChurchEvent _event(String id,
         {String title = 'Youth Night',
         String link = '',
         bool picture = false,
+        String by = '',
         DateTime? date}) =>
     ChurchEvent(
         id: id,
@@ -29,7 +33,17 @@ ChurchEvent _event(String id,
         date: date ?? DateTime.now().add(const Duration(days: 5)),
         location: 'Main Hall',
         registerLink: link,
-        hasPicture: picture);
+        hasPicture: picture,
+        createdByUid: by);
+
+class _Me implements User {
+  _Me(this.uid);
+  @override
+  final String uid;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _FakeRepository implements EventsRepository {
   final added = <(ChurchEvent, Uint8List?)>[];
@@ -99,6 +113,7 @@ void main() {
   Future<void> pump(WidgetTester tester, Widget home,
       {UserRole role = UserRole.pastor,
       List<ChurchEvent> events = const [],
+      String? me,
       bool openWorks = true}) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
@@ -109,6 +124,8 @@ void main() {
       overrides: [
         userRoleProvider
             .overrideWith((ref) => Stream.value(UserAccess({role}))),
+        authStateChangesProvider
+            .overrideWith((ref) => Stream.value(me == null ? null : _Me(me))),
         eventsProvider.overrideWith((ref) => Stream.value(events)),
         eventsRepositoryProvider.overrideWithValue(repo),
         eventPicturePickerProvider.overrideWithValue(() => picker()),
@@ -279,6 +296,78 @@ void main() {
           role: UserRole.member, events: [withBoth]);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byKey(const Key('edit-event-e1')), findsNothing);
+    });
+  });
+
+  group('any leader can add events', () {
+    final mineAndOthers = [
+      _event('mine', title: 'My event', by: 'elder-1'),
+      _event('theirs', title: 'Their event', by: 'deacon-9'),
+      _event('old', title: 'Old event'),
+    ];
+
+    testWidgets('a leader sees the Add button, and records who added it',
+        (tester) async {
+      await pump(tester, const EventsScreen(),
+          role: UserRole.elder, me: 'elder-1');
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      await openAdd(tester);
+      await tester.enterText(find.byKey(const Key('event-title')), 'Prayer night');
+      await save(tester);
+      expect(repo.added.single.$1.title, 'Prayer night');
+      expect(repo.added.single.$1.createdByUid, 'elder-1');
+    });
+
+    testWidgets('a leader changes and deletes only the events they added',
+        (tester) async {
+      await pump(tester, const EventsScreen(),
+          role: UserRole.deaconess, me: 'elder-1', events: mineAndOthers);
+      expect(find.byKey(const Key('edit-event-mine')), findsOneWidget);
+      expect(find.byKey(const Key('edit-event-theirs')), findsNothing);
+      expect(find.byKey(const Key('edit-event-old')), findsNothing);
+    });
+
+    testWidgets('the Pastor, Secretariat and Admin change every event',
+        (tester) async {
+      for (final role in [UserRole.pastor, UserRole.secretariat, UserRole.admin]) {
+        await pump(tester, const EventsScreen(),
+            role: role, me: 'someone', events: mineAndOthers);
+        for (final id in ['mine', 'theirs', 'old']) {
+          expect(find.byKey(Key('edit-event-$id')), findsOneWidget,
+              reason: '$role $id');
+        }
+      }
+    });
+
+    testWidgets('a ministry leader with no church role can add an event',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          userRoleProvider.overrideWith((ref) => Stream.value(UserAccess.fromData({
+                'role': 'member',
+                'positions': {
+                  'choir': {'ministry': 'Choir', 'title': 'Leader'}
+                },
+              }))),
+          authStateChangesProvider.overrideWith((ref) => Stream.value(_Me('choir-1'))),
+          eventsProvider.overrideWith((ref) => Stream.value(const [])),
+          eventsRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(theme: AppTheme.lightTheme, home: const EventsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+    });
+
+    testWidgets('a plain member still cannot', (tester) async {
+      await pump(tester, const EventsScreen(),
+          role: UserRole.member, me: 'elder-1', events: mineAndOthers);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byKey(const Key('edit-event-mine')), findsNothing);
     });
   });
 

@@ -17,6 +17,10 @@ class ChurchEvent {
   /// apart from the event, so listing events never has to load it.
   final bool hasPicture;
 
+  /// The account that added it, so that a leader can change or delete their own
+  /// events. Empty on events added before this was recorded.
+  final String createdByUid;
+
   const ChurchEvent({
     required this.id,
     required this.title,
@@ -25,6 +29,7 @@ class ChurchEvent {
     this.createdAt,
     this.registerLink = '',
     this.hasPicture = false,
+    this.createdByUid = '',
   });
 
   static const registerLinkMax = 500;
@@ -63,6 +68,8 @@ class ChurchEvent {
       registerLink:
           link is String && cleanRegisterLink(link) == link ? link : '',
       hasPicture: data['hasPicture'] == true,
+      createdByUid:
+          data['createdByUid'] is String ? data['createdByUid'] as String : '',
     );
   }
 
@@ -73,5 +80,6 @@ class ChurchEvent {
         'createdAt': FieldValue.serverTimestamp(),
         if (registerLink.isNotEmpty) 'registerLink': registerLink,
         if (hasPicture) 'hasPicture': true,
+        if (createdByUid.isNotEmpty) 'createdByUid': createdByUid,
       };
 }

@@ -60,6 +60,7 @@ class EventsRepository extends FirestoreRepository<ChurchEvent> {
           location: event.location,
           registerLink: event.registerLink,
           hasPicture: picture != null,
+          createdByUid: event.createdByUid,
         ).toMap());
     if (picture != null) batch.set(_pictures.doc(ref.id), _pictureRecord(picture));
     await batch.commit();
