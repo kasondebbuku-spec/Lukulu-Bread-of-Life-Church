@@ -771,7 +771,16 @@ signature (whoever's line is linked to their account).
 Finance, Financial Oversight, the Pastor and the Admin are also told when:
 a member **makes a pledge**; a pledge is **changed or cancelled** (with who changed it,
 if it was not the member); and a Sunday income form is **changed so that it must be
-signed again** (with who changed it). Whoever did it is not told about their own change. Notifications about money say who and when, never an amount,
+signed again** (with who changed it). Whoever did it is not told about their own change.
+Saving any Sunday income form tells them straight away, with **Open Giving to check
+the financial standing**.
+
+**Members** are told: when Finance **records giving in their name** (for example
+*Your giving was recorded: Tithe · 6 Dec 2026*), and when a **pledge is falling due**:
+a **week before** and again **three days before** the due date, if it is not yet given
+in full (early each morning, around 06:00). Each reminder is sent once. A member
+whose pledge is already fully given is not reminded. These alerts show the kind of
+giving and the date, never an amount. Notifications about money say who and when, never an amount,
 because they can show on a locked screen.
 
 * Alerts are **per phone**. Signing out turns them off on that phone.

@@ -130,6 +130,19 @@ const EVENTS = {
     };
   },
 
+  // Finance recorded giving in a member's name: that member is told.
+  async giving_recorded({ db, id, uid, caller, now }) {
+    const g = await record(db, 'giving', id);
+    mustBe(hasAnyRole(caller, GIVING_ROLES));
+    mustBeFresh(g.createdAt, now);
+    mustBe(typeof g.memberUserId === 'string' && g.memberUserId !== '');
+    return {
+      once: `giving_${id}`,
+      who: { uids: [g.memberUserId], exclude: [uid] },
+      message: msg.givingRecorded(g),
+    };
+  },
+
   // A form whose figures were changed, so its signatures were removed.
   async income_form_changed({ db, id, uid, caller, now }) {
     const f = await record(db, 'income_forms', id);

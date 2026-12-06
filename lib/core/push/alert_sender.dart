@@ -14,6 +14,7 @@ enum AlertType {
   incomeFormChanged('income_form_changed'),
   pledgeMade('pledge_made'),
   pledgeChanged('pledge_changed'),
+  givingRecorded('giving_recorded'),
   announcement('announcement'),
   event('event'),
   prayerShared('prayer_shared');

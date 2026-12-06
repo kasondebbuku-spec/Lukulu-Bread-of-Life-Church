@@ -79,7 +79,7 @@ function incomeFormSaved(form) {
   const by = form.enteredBy || form.preparedBy || '';
   return {
     title: 'Sunday income form saved',
-    body: `${dateText(form.date)} · ${service} service${by ? `, entered by ${snippet(by, 40)}` : ''}`,
+    body: `${dateText(form.date)} · ${service} service${by ? `, entered by ${snippet(by, 40)}` : ''}. Open Giving to check the financial standing.`,
   };
 }
 
@@ -105,6 +105,28 @@ function pledgeChanged(p, by) {
   return {
     title: cancelled ? 'Pledge cancelled' : 'Pledge changed',
     body: `${snippet(p.memberName, 50) || 'A member'} · due ${dateText(p.dueDate)}${who}`,
+  };
+}
+
+const GIVING_LABELS = {
+  tithe: 'Tithe', offering: 'Offering', seed: 'Seed', thanksgiving: 'Thanksgiving',
+  pledge: 'Pledge payment',
+};
+
+/** Told to the member whose giving Finance has just recorded. */
+function givingRecorded(g) {
+  return {
+    title: 'Your giving was recorded',
+    body: `${GIVING_LABELS[g.category] || 'Giving'} · ${dateText(g.date)}. Open My Giving to see it.`,
+  };
+}
+
+/** Told to a member whose pledge is not yet given and falls due in [daysLeft] days. */
+function pledgeDue(p, daysLeft) {
+  const when = daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`;
+  return {
+    title: 'Pledge due soon',
+    body: `Your pledge is due ${when} (${dateText(p.dueDate)}). Open My Giving to see how much is left.`,
   };
 }
 
@@ -134,6 +156,6 @@ function newEvent(e) {
 
 module.exports = {
   snippet, dateText, newReport, reportReviewed, approvalNeeded, incomeFormSaved, signRequest,
-  incomeFormChanged, pledgeMade, pledgeChanged,
+  incomeFormChanged, pledgeMade, pledgeChanged, givingRecorded, pledgeDue,
   announcement, newEvent, prayerShared, ROLE_LABELS,
 };

@@ -70,16 +70,16 @@ test('a saved income form says when and by whom, and never an amount', () => {
     enteredBy: 'Mary Banda', grandTotal: 2279, tithe: 800,
   });
   assert.equal(n.title, 'Sunday income form saved');
-  assert.equal(n.body, '22 Nov 2026 · Morning service, entered by Mary Banda');
+  assert.equal(n.body, '22 Nov 2026 · Morning service, entered by Mary Banda. Open Giving to check the financial standing.');
   assert.ok(!/\d{3,}/.test(n.body.replace('2026', '')), 'no amount in the text');
   assert.ok(!/ZMW|K\d/.test(n.title + n.body));
 });
 
 test('an evening form says Evening, and falls back to the prepared-by name', () => {
   const n = m.incomeFormSaved({ date: new Date('2026-11-22T17:00:00Z'), service: 'evening', preparedBy: 'Peter' });
-  assert.equal(n.body, '22 Nov 2026 · Evening service, entered by Peter');
+  assert.equal(n.body, '22 Nov 2026 · Evening service, entered by Peter. Open Giving to check the financial standing.');
   assert.equal(m.incomeFormSaved({ date: new Date('2026-11-22T17:00:00Z'), service: 'morning' }).body,
-    '22 Nov 2026 · Morning service');
+    '22 Nov 2026 · Morning service. Open Giving to check the financial standing.');
 });
 
 test('an announcement uses its title and the start of its text', () => {

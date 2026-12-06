@@ -110,8 +110,26 @@ announcement, and the other's phone should show it with the app closed.
 * Vercel publishes the server again whenever `main` changes on GitHub, so anyone
   who can change `main` can change the program that uses the key. Keep the GitHub
   account safe (two-step sign-in).
-* Not included yet: pledge due-date reminders on the phone (they still appear on
-  Home and in the bell), and choosing which kinds of alert you want.
+* Not included yet: choosing which kinds of alert you want.
+
+## Pledge reminders (a daily job)
+
+Members are reminded a week and three days before a pledge falls due. Vercel runs
+`/api/reminders` once a day at 04:00 UTC (06:00 in Zambia), set in
+`alerts-server/vercel.json`. It does nothing until you give Vercel a secret, so that
+only Vercel's own scheduler can start it:
+
+1. In Vercel open the alerts project, then **Settings -> Environment Variables**.
+2. Add a variable named `CRON_SECRET` whose value is a long random text (16 or more
+   letters and numbers). Choose **Production**, then **Save**.
+3. Go to **Deployments**, open the latest one, and choose **Redeploy** so it picks
+   the new value up.
+4. To check, open the project's **Settings -> Cron Jobs**: `/api/reminders` should be
+   listed. **Run** there starts it at once; the day's record (`push_sent`, named
+   `pledge_reminders_<date>`) shows how many members were reminded.
+
+The job runs once per day, and each reminder is sent once per pledge, so running it
+twice does no harm.
 
 ## How it works (for whoever maintains it)
 

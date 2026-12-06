@@ -304,6 +304,39 @@ test('what happened is written beside the alert, never the words or the people',
   assert.deepEqual(Object.keys(note).sort(), ['at', 'by', 'devices', 'errors', 'people', 'removed', 'sent']);
 });
 
+test('giving recorded in a member\'s name tells that member, never the amount', async () => {
+  const giving = { memberUserId: 'member', memberName: 'Ruth Banda', amount: 8765, currency: 'ZMW', category: 'tithe', date: at(0), createdAt: at(1) };
+  const { deps, told, sent } = setup({ giving: { g1: giving } });
+  // Only Finance or the Admin records giving.
+  assert.equal((await ask(deps, 'elder', 'giving_recorded', 'g1')).status, 403);
+  await ask(deps, 'finance', 'giving_recorded', 'g1');
+  assert.deepEqual(told(), ['member']);
+  assert.equal(sent[0].notification.title, 'Your giving was recorded');
+  assert.match(sent[0].notification.body, /^Tithe · /);
+  assert.doesNotMatch(JSON.stringify(sent[0].notification), /8765|ZMW/);
+  assert.equal((await ask(deps, 'finance', 'giving_recorded', 'g1')).body.already, true);
+});
+
+test('giving with no member linked, or recorded long ago, tells nobody', async () => {
+  const { deps, sent } = setup({
+    giving: {
+      pooled: { memberName: 'Sunday offering', amount: 1, category: 'offering', date: at(0), createdAt: at(1) },
+      old: { memberUserId: 'member', amount: 1, category: 'tithe', date: at(0), createdAt: at(120) },
+    },
+  });
+  assert.equal((await ask(deps, 'finance', 'giving_recorded', 'pooled')).status, 403);
+  assert.equal((await ask(deps, 'finance', 'giving_recorded', 'old')).status, 409);
+  assert.equal(sent.length, 0);
+});
+
+test('a saved income form tells the finance group to check the financial standing', async () => {
+  const { deps, sent } = setup({
+    income_forms: { f1: { date: at(0), service: 'morning', enteredBy: 'Mary Finance', enteredByUid: 'finance', createdAt: at(1) } },
+  });
+  await ask(deps, 'finance', 'income_form', 'f1');
+  assert.match(sent[0].notification.body, /check the financial standing/);
+});
+
 test('asking for a role tells the Admin, at most once an hour', async () => {
   const { deps, db, told, sent } = setup();
   db.data.users.member = { name: 'Ruth Banda', role: 'member', requestedRoles: ['elder'] };

@@ -31,7 +31,8 @@ final membersProvider = StreamProvider<List<Member>>(
 
 // Giving
 final givingRepositoryProvider = Provider<GivingRepository>(
-  (ref) => GivingRepository(ref.watch(firestoreProvider)),
+  (ref) => GivingRepository(ref.watch(firestoreProvider),
+      alerts: ref.watch(alertSenderProvider)),
 );
 final givingRecordsProvider = StreamProvider<List<GivingRecord>>(
   (ref) {
