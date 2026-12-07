@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/extensions/async_value_extensions.dart';
 import '../../../core/providers/user_role_provider.dart';
+import '../../../core/providers/display_name_provider.dart';
 import '../../../core/providers/firebase_providers.dart';
 import '../../members/screens/account_roles_screen.dart';
 import '../../../core/theme/app_theme.dart';
@@ -40,6 +41,11 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
   bool _saving = false;
   String? _saveError;
 
+  /// Show only one kind of giving (null: all), and only named givers (not the
+  /// Sunday cash counts), so "who gave this tithe" is one tap away.
+  GivingCategory? _filter;
+  bool _namedOnly = false;
+
   @override
   void dispose() {
     _memberNameController.dispose();
@@ -60,6 +66,8 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
         memberName: _memberNameController.text.trim(),
         memberUserId: _selectedAccount?.id,
         recordedBy: ref.read(authStateChangesProvider).value!.uid,
+        recordedByName: ref.read(displayNameProvider),
+        memberAccountLabel: _selectedAccount?.label,
         amount: double.parse(_amountController.text.trim()),
         date: DateTime.now(),
         category: _selectedCategory,
@@ -271,6 +279,7 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
         }
         transaction.update(document, {
           'memberUserId': account.id,
+          'memberAccountLabel': account.label,
           'linkedBy': uid,
         });
       });
@@ -285,6 +294,66 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
                 'Could not link the contribution. Refresh and try again.')));
       }
     }
+  }
+
+  /// The records the chosen kind of giving and "named only" leave in.
+  List<GivingRecord> _shown(List<GivingRecord> all) => [
+        for (final r in all)
+          if ((_filter == null || r.category == _filter) &&
+              (!_namedOnly || r.denominationBreakdown == null))
+            r,
+      ];
+
+  /// A kind of giving to look at, with how many records and how much is under it.
+  Widget _filterBar(List<GivingRecord> records) {
+    final shown = _shown(records);
+    final total = shown
+        .where((r) => r.currency == 'ZMW')
+        .fold<double>(0, (sum, r) => sum + r.amount);
+    Widget chip(GivingCategory? c, String label) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            key: Key('filter-${c?.name ?? 'all'}'),
+            label: Text(label),
+            selected: _filter == c,
+            onSelected: (_) => setState(() => _filter = c),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              chip(null, 'All'),
+              for (final c in GivingCategory.values) chip(c, c.label),
+            ]),
+          ),
+          Row(
+            children: [
+              FilterChip(
+                key: const Key('filter-named'),
+                label: const Text('Named givers only'),
+                selected: _namedOnly,
+                onSelected: (v) => setState(() => _namedOnly = v),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${shown.length} record${shown.length == 1 ? '' : 's'}'
+                  ' · ZMW ${total.toStringAsFixed(2)}'
+                  '${_filter == null ? '' : ' ${_filter!.label.toLowerCase()}'}',
+                  key: const Key('filter-summary'),
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -395,15 +464,27 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
               ),
             ),
           ),
+          // Who gave what: pick a kind of giving to see each giver under it.
+          recordsAsync.maybeWhen(
+            data: (records) => _filterBar(records),
+            orElse: () => const SizedBox.shrink(),
+          ),
           Expanded(
             child: AsyncValueView<List<GivingRecord>>(
               value: recordsAsync,
-              data: (docs) {
-                if (docs.isEmpty) {
+              data: (all) {
+                if (all.isEmpty) {
                   return const EmptyState(
                     icon: Icons.account_balance_wallet_outlined,
                     message:
                         'No giving records yet.\nRecorded contributions will appear here.',
+                  );
+                }
+                final docs = _shown(all);
+                if (docs.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.filter_alt_off_outlined,
+                    message: 'Nothing recorded under this choice yet.',
                   );
                 }
                 return ListView.builder(
@@ -478,8 +559,30 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
                               color: AppColors.secondaryDark),
                         ),
                         title: Text(record.memberName),
-                        subtitle: Text(
-                            '${record.currency} ${record.amount.toStringAsFixed(2)} • ${formatDate(record.date)}'),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                '${record.currency} ${record.amount.toStringAsFixed(2)} • ${formatDate(record.date)}'),
+                            // Who gave it, and who entered it, for everyone who may
+                            // see giving (not just the amount).
+                            Text(
+                              key: Key('giver-${record.id}'),
+                              record.memberUserId == null
+                                  ? 'Not linked to an account'
+                                  : 'Account: ${record.memberAccountLabel ?? 'linked to a member account'}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                            if ((record.recordedByName ?? '').isNotEmpty)
+                              Text('Recorded by ${record.recordedByName}',
+                                  key: Key('recorded-by-${record.id}'),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary)),
+                          ],
+                        ),
+                        isThreeLine: true,
                         trailing: trailing,
                       ),
                     );

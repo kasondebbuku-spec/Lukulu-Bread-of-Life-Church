@@ -243,6 +243,18 @@ totals (Kwacha) and the list of recorded contributions.
 
 > Deleting a single giving record asks you to confirm first.
 
+**Who gave what.** Everyone who has access to giving (**Finance, Financial Oversight, the
+Pastor and the Admin**) sees each record in full, not just the amount: the **giver's
+name**, **which account it is linked to** (the member's name and email or phone, or
+*Not linked to an account*), the kind of giving and the date, and **Recorded by** the
+finance officer who entered it. At the top of the list, tap **Tithe**, **Offering**,
+**Seed**, **Thanksgiving** or **Pledge** to see only that kind, with how many records and
+how much is under it, so you can see exactly **who gave each tithe**. **Named givers
+only** leaves out the Sunday cash counts. **All** shows everything again. Ordinary
+members never see this list; each member sees only their own giving in **My Giving**.
+Records saved before this was added show the account as *linked to a member account*
+and have no *Recorded by*; new and newly linked records carry both.
+
 ---
 
 ## 6. The Sunday Income Form

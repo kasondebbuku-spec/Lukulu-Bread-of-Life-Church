@@ -395,6 +395,42 @@ async function main() {
     return assertSucceeds(batch.commit());
   });
 
+  console.log('\n--- Who gave, and who recorded it ---');
+  const named = (extra = {}) => ({
+    memberName: 'Member', memberUserId: 'member1', memberAccountLabel: 'Member (member1@test.com)',
+    recordedBy: 'finance1', recordedByName: 'Mary Finance', amount: 200, currency: 'ZMW',
+    date: Timestamp.now(), category: 'tithe', createdAt: serverTimestamp(), ...extra,
+  });
+  await check('finance CAN record a tithe linked to an account, with who recorded it', () =>
+    assertSucceeds(addDoc(collection(ctxFor('finance1'), 'giving'), named())));
+  await check('the Admin CAN record a thanksgiving the same way', () =>
+    assertSucceeds(addDoc(collection(ctxFor('admin1'), 'giving'), named({ category: 'thanksgiving' }))));
+  await seedDoc('giving/who1', { ...named(), createdAt: Timestamp.now() });
+  for (const who of ['finance1', 'oversight1', 'pastor1', 'admin1']) {
+    await check(`${who} CAN read the whole record: the giver, the account and who recorded it`, async () => {
+      const d = (await assertSucceeds(getDoc(doc(ctxFor(who), 'giving/who1')))).data();
+      if (d.memberName !== 'Member' || d.memberAccountLabel !== 'Member (member1@test.com)' || d.recordedByName !== 'Mary Finance') {
+        throw new Error('part of the record was missing');
+      }
+    });
+  }
+  await check('the member CAN read their own record', () =>
+    assertSucceeds(getDoc(doc(ctxFor('member1'), 'giving/who1'))));
+  for (const who of ['member2', 'elder1', 'hospitality1', 'secretariat1']) {
+    await check(`${who} CANNOT read someone else's record`, () =>
+      assertFails(getDoc(doc(ctxFor(who), 'giving/who1'))));
+  }
+  await check('oversight and the Pastor CAN list every record', async () => {
+    await assertSucceeds(getDocs(collection(ctxFor('oversight1'), 'giving')));
+    await assertSucceeds(getDocs(collection(ctxFor('pastor1'), 'giving')));
+  });
+  await check('oversight CANNOT record or change one', async () => {
+    await assertFails(addDoc(collection(ctxFor('oversight1'), 'giving'), named()));
+    await assertFails(updateDoc(doc(ctxFor('oversight1'), 'giving/who1'), { memberAccountLabel: 'Someone Else' }));
+  });
+  await check('a member CANNOT record giving in their own name', () =>
+    assertFails(addDoc(collection(ctxFor('member1'), 'giving'), named({ recordedBy: 'member1', recordedByName: 'Member' }))));
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });

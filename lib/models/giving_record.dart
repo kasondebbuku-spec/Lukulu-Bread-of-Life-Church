@@ -24,6 +24,12 @@ class GivingRecord {
   final String memberName;
   final String? memberUserId;
   final String? recordedBy;
+
+  /// Who recorded it, by name, and which account it is linked to (name and email
+  /// or phone), kept on the record itself so that everyone who may see giving can
+  /// read them without needing to look people up. Null on older records.
+  final String? recordedByName;
+  final String? memberAccountLabel;
   final double amount;
   final String currency;
   final DateTime date;
@@ -41,6 +47,8 @@ class GivingRecord {
     required this.memberName,
     this.memberUserId,
     this.recordedBy,
+    this.recordedByName,
+    this.memberAccountLabel,
     required this.amount,
     this.currency = 'ZMW',
     required this.date,
@@ -79,6 +87,8 @@ class GivingRecord {
       memberName: data['memberName'] as String? ?? 'Unknown',
       memberUserId: data['memberUserId'] as String?,
       recordedBy: data['recordedBy'] as String?,
+      recordedByName: data['recordedByName'] as String?,
+      memberAccountLabel: data['memberAccountLabel'] as String?,
       amount: amount,
       currency: data['currency'] as String? ?? 'ZMW',
       date: date,
@@ -91,6 +101,8 @@ class GivingRecord {
         'memberName': memberName,
         if (memberUserId != null) 'memberUserId': memberUserId,
         if (recordedBy != null) 'recordedBy': recordedBy,
+        if (recordedByName != null) 'recordedByName': recordedByName,
+        if (memberAccountLabel != null) 'memberAccountLabel': memberAccountLabel,
         'amount': amount,
         'currency': currency,
         'date': Timestamp.fromDate(date),
