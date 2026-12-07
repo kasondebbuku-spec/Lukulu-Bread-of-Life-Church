@@ -17,6 +17,7 @@ abstract final class FirestoreCollections {
   static const profilePictures = 'profile_pictures';
   static const ministryReports = 'ministry_reports';
   static const serviceReports = 'service_reports';
+  static const serviceReportsShared = 'service_reports_shared';
   static const auditLog = 'audit_log';
   static const churchSettings = 'church_settings';
 }

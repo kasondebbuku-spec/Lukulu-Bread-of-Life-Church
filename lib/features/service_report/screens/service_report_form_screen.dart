@@ -78,6 +78,7 @@ class _ServiceReportFormScreenState extends ConsumerState<ServiceReportFormScree
 
     void add(String key, String value) =>
         _text[key] = TextEditingController(text: value)..addListener(_changed);
+    add('occasion', r?.occasion ?? '');
     add('openingPrayerBy', r?.openingPrayerBy ?? '');
     add('intercessionBy', r?.intercessionBy ?? '');
     add('praisesBy', r?.praisesBy ?? '');
@@ -203,6 +204,8 @@ class _ServiceReportFormScreenState extends ConsumerState<ServiceReportFormScree
       id: old?.id ?? '',
       date: _date,
       serviceType: _type,
+      // Only a special service has one.
+      occasion: _type == ServiceType.special ? t('occasion') : '',
       openingPrayerBy: t('openingPrayerBy'),
       intercessionBy: t('intercessionBy'),
       praisesBy: t('praisesBy'),
@@ -563,9 +566,11 @@ class _ServiceReportFormScreenState extends ConsumerState<ServiceReportFormScree
                       child: InputDecorator(
                         decoration: const InputDecoration(
                             labelText: 'Date', suffixIcon: Icon(Icons.calendar_today)),
-                        child: Text(formatDate(_date), key: const Key('sr-date')),
+                        child: Text(formatDateWithDay(_date), key: const Key('sr-date')),
                       ),
                     ),
+                    if (_type == ServiceType.special)
+                      _field('occasion', 'Occasion or day (for example: Day 2 of 3 Days of Power)'),
                     _heading('Programme'),
                     _field('openingPrayerBy', 'Opening Prayer (given by)'),
                     _field('intercessionBy', 'Morning Intercession (led by)'),

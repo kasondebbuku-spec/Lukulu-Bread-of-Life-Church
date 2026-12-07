@@ -431,6 +431,82 @@ async function main() {
   await check('a member CANNOT record giving in their own name', () =>
     assertFails(addDoc(collection(ctxFor('member1'), 'giving'), named({ recordedBy: 'member1', recordedByName: 'Member' }))));
 
+  console.log('\n--- Special service reports shared with everyone ---');
+  const sharedDoc = (extra = {}) => ({
+    date: Timestamp.fromDate(new Date('2026-12-09')), serviceType: 'special', occasion: 'Day 2 of 3 Days of Power',
+    preacher: 'Pastor Mwale', wordSummary: 'Faith', men: 20, women: 30, children: 10,
+    testimonies: [{ name: 'Joseph', summary: 'Healed' }], visitors: [], nextWeekLeaders: ['Elder Phiri'],
+    updatedAt: serverTimestamp(), ...extra,
+  });
+  const sharedRef = (who, id) => doc(ctxFor(who), 'service_reports_shared/' + id);
+  await seedDoc('service_reports/sp1', { serviceType: 'special', collections: { tithe: 800 } });
+  await seedDoc('service_reports/rt1', { serviceType: 'routine', collections: { tithe: 800 } });
+  // The shared copy is written in the same step as the report, as the app does.
+  const reportWithCopy = (who, id, report, copy) => {
+    const db = ctxFor(who);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'service_reports/' + id), report);
+    batch.set(doc(db, 'service_reports_shared/' + id), copy);
+    return batch.commit();
+  };
+  await check('the Secretariat CAN share a special service\'s report', () =>
+    assertSucceeds(setDoc(sharedRef('secretariat1', 'sp1'), sharedDoc())));
+  await check('the Admin CAN share a special service\'s report', () =>
+    assertSucceeds(setDoc(sharedRef('admin1', 'sp1'), sharedDoc({ preacher: 'Admin edit' }))));
+  for (const who of ['member1', 'elder1', 'finance1', 'pastor1', 'hospitality1']) {
+    await check(`${who} CANNOT write the shared copy`, () =>
+      assertFails(setDoc(sharedRef(who, 'sp1'), sharedDoc())));
+  }
+  for (const who of ['member1', 'elder1', 'deacon1', 'hospitality1', 'finance1', 'pastor1', 'secretariat1']) {
+    await check(`${who} CAN read the shared copy`, () =>
+      assertSucceeds(getDoc(sharedRef(who, 'sp1'))));
+  }
+  await check('someone not signed in CANNOT read it', () =>
+    assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'service_reports_shared/sp1'))));
+  await check('everyone signed in CAN list the shared copies', () =>
+    assertSucceeds(getDocs(collection(ctxFor('member1'), 'service_reports_shared'))));
+  await check('but a member still CANNOT read the full report', () =>
+    assertFails(getDoc(doc(ctxFor('member1'), 'service_reports/sp1'))));
+  await check('a routine service\'s report CANNOT be shared', () =>
+    assertFails(setDoc(sharedRef('secretariat1', 'rt1'), sharedDoc())));
+  await check('a shared copy CANNOT say it is routine', () =>
+    assertFails(setDoc(sharedRef('secretariat1', 'sp1'), sharedDoc({ serviceType: 'routine' }))));
+  await check('a copy with no report behind it CANNOT be made', () =>
+    assertFails(setDoc(sharedRef('secretariat1', 'nothing-here'), sharedDoc())));
+  for (const [field, value] of [
+    ['collections', { tithe: 800 }],
+    ['specialOffering', ['Honoured pledge: Mrs. Tembo']],
+    ['notices', ['Offering of K500']],
+    ['secretarySignature', 'AAAA'],
+    ['treasurerName', 'Mike Mabai'],
+    ['enteredBy', 'Maureen Mwaba'],
+  ]) {
+    await check(`the shared copy CANNOT carry ${field}`, () =>
+      assertFails(setDoc(sharedRef('secretariat1', 'sp1'), sharedDoc({ [field]: value }))));
+  }
+  await check('a shared copy CANNOT have a very long occasion', () =>
+    assertFails(setDoc(sharedRef('secretariat1', 'sp1'), sharedDoc({ occasion: 'x'.repeat(121) }))));
+  await check('a report and its shared copy CAN be saved together', () =>
+    assertSucceeds(reportWithCopy('secretariat1', 'sp-new',
+      { serviceType: 'special', occasion: 'Youth Day', date: Timestamp.fromDate(new Date('2026-12-10')),
+        collections: {}, men: 1, women: 1, children: 1, enteredBy: 'M', enteredByUid: 'secretariat1', createdAt: serverTimestamp() },
+      sharedDoc({ occasion: 'Youth Day' }))));
+  await check('the occasion CAN be saved on a report, and CANNOT be over 120 characters', async () => {
+    await assertSucceeds(updateDoc(doc(ctxFor('secretariat1'), 'service_reports/sp-new'), { occasion: 'Youth Day, Day 2' }));
+    await assertFails(updateDoc(doc(ctxFor('secretariat1'), 'service_reports/sp-new'), { occasion: 'x'.repeat(121) }));
+  });
+  await check('an elder CANNOT remove a shared copy', () =>
+    assertFails(deleteDoc(sharedRef('elder1', 'sp1'))));
+  await check('the Secretariat CAN remove a shared copy (a report that stops being special)', () =>
+    assertSucceeds(deleteDoc(sharedRef('secretariat1', 'sp-new'))));
+  await check('the Admin CAN delete a report together with its shared copy', () => {
+    const db = ctxFor('admin1');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'service_reports/sp1'));
+    batch.delete(doc(db, 'service_reports_shared/sp1'));
+    return assertSucceeds(batch.commit());
+  });
+
   console.log('\n--- Events with a registration link and a picture ---');
   const evRef = (who, id) => doc(ctxFor(who), `events/${id}`);
   const withLink = (link) => ({ title: 'Youth Night', registerLink: link });
