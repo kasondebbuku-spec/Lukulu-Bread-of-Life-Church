@@ -825,9 +825,27 @@ paper form, filled in on the app.
 On the Secretariat's **Home** screen there is a **Sunday Service Report** card with
 **Fill in report** and **Past reports**. It is also in the menu as **Service Report**.
 
+### Special services are shared with everyone
+A **special** service's report is also shared with **every member and leader**, so the
+whole church can read what happened. They see it from a **Special service report** card
+on **Home**: the **day and occasion**, programme, message, testimonies, attendance,
+visitors and next week's leaders. They do **not** see the **collections**, the **special
+offering**, the **notifications** list (where money items may be typed), the
+**signatures** or who typed it in, and they cannot print, change or delete it. The
+people who see the full report (Secretariat, Admin, Pastor, Finance, Financial
+Oversight) still see everything. The shared copy is saved and changed together with the
+report, and is removed if the report stops being a special service or is deleted. A
+**routine** service's report is **not** shared. Special reports saved before this was
+added are shared automatically the next time the Secretariat or Admin opens
+**Service Reports**.
+
 ### Filling it in
 It follows the paper from top to bottom:
-1. **Routine** or **Special** service, and the **date** (today is filled in).
+1. **Routine** or **Special** service, and the **date** (today is filled in). The
+   **day of the week** is shown beside the date (for example *Wednesday, Dec 9, 2026*),
+   because a special service is not always on a Sunday. For a special service there is
+   also an **Occasion or day** line, for example *Day 2 of 3 Days of Power* or
+   *Thanksgiving Day*. The day and occasion show on the list, the report and the print.
 2. **Programme:** who gave the opening prayer, intercession, praises and worship, the
    leaders on duty, announcements, **exhortation** (title and reading) and the **main
    word** (preacher, title, reading and a summary), **testimonies** and the closing prayer.

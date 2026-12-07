@@ -427,7 +427,7 @@ service cloud.firestore {
     function headCount(d, k) { return d.get(k, 0) is number && d.get(k, 0) >= 0 && d.get(k, 0) <= 100000; }
     function signatureText(d, k) { return d.get(k, '') is string && d.get(k, '').size() <= 200000; }
     function validServiceReport(d) {
-      return d.keys().hasOnly(['date', 'serviceType', 'openingPrayerBy', 'intercessionBy', 'praisesBy',
+      return d.keys().hasOnly(['date', 'serviceType', 'occasion', 'openingPrayerBy', 'intercessionBy', 'praisesBy',
           'worshipBy', 'leadersOnDuty', 'announcementsBy', 'exhortationBy', 'exhortationTitle',
           'exhortationReading', 'preacher', 'wordTitle', 'wordReading', 'wordSummary', 'testimonies',
           'closingPrayerBy', 'men', 'women', 'children', 'collections', 'noticesBy', 'visitors',
@@ -436,6 +436,7 @@ service cloud.firestore {
           'enteredBy', 'enteredByUid', 'createdAt', 'updatedAt'])
         && d.date is timestamp
         && d.serviceType in ['routine', 'special']
+        && shortText(d, 'occasion')
         && shortText(d, 'openingPrayerBy') && shortText(d, 'intercessionBy')
         && shortText(d, 'praisesBy') && shortText(d, 'worshipBy')
         && shortText(d, 'announcementsBy') && shortText(d, 'exhortationBy')
@@ -452,6 +453,38 @@ service cloud.firestore {
         && signatureText(d, 'secretarySignature') && signatureText(d, 'treasurerSignature')
         && signatureText(d, 'elderSignature')
         && d.get('enteredBy', '') is string && d.get('enteredBy', '').size() <= 100;
+    }
+    // The part of a special service's report that every member and leader may read:
+    // the programme, message, testimonies, attendance, visitors and next week's
+    // leaders. It can hold none of the money (collections, special offering,
+    // notifications list), signatures or who entered it, and can exist only for a
+    // report that is a special service. Whoever writes reports keeps it in step.
+    function validSharedReport(d) {
+      return d.keys().hasOnly(['date', 'serviceType', 'occasion', 'openingPrayerBy', 'intercessionBy',
+          'praisesBy', 'worshipBy', 'leadersOnDuty', 'announcementsBy', 'exhortationBy',
+          'exhortationTitle', 'exhortationReading', 'preacher', 'wordTitle', 'wordReading',
+          'wordSummary', 'testimonies', 'closingPrayerBy', 'men', 'women', 'children', 'noticesBy',
+          'visitors', 'nextWeekLeaders', 'updatedAt'])
+        && d.date is timestamp
+        && d.serviceType == 'special'
+        && shortText(d, 'occasion')
+        && shortText(d, 'openingPrayerBy') && shortText(d, 'intercessionBy')
+        && shortText(d, 'praisesBy') && shortText(d, 'worshipBy')
+        && shortText(d, 'announcementsBy') && shortText(d, 'exhortationBy')
+        && shortText(d, 'exhortationTitle') && shortText(d, 'exhortationReading')
+        && shortText(d, 'preacher') && shortText(d, 'wordTitle') && shortText(d, 'wordReading')
+        && shortText(d, 'closingPrayerBy') && shortText(d, 'noticesBy')
+        && d.get('wordSummary', '') is string && d.get('wordSummary', '').size() <= 6000
+        && rowList(d, 'leadersOnDuty') && rowList(d, 'testimonies') && rowList(d, 'visitors')
+        && rowList(d, 'nextWeekLeaders')
+        && headCount(d, 'men') && headCount(d, 'women') && headCount(d, 'children');
+    }
+    match /service_reports_shared/{id} {
+      allow read: if isSignedIn();
+      allow create, update: if canWriteServiceReports() && validSharedReport(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/service_reports/$(id))
+        && getAfter(/databases/$(database)/documents/service_reports/$(id)).data.serviceType == 'special';
+      allow delete: if canWriteServiceReports();
     }
     match /service_reports/{id} {
       allow read: if canViewServiceReports();

@@ -78,6 +78,7 @@ class ServiceReport {
     this.id = '',
     required this.date,
     this.serviceType = ServiceType.routine,
+    this.occasion = '',
     this.openingPrayerBy = '',
     this.intercessionBy = '',
     this.praisesBy = '',
@@ -116,6 +117,12 @@ class ServiceReport {
   final String id;
   final DateTime date;
   final ServiceType serviceType;
+
+  /// What a special service was, or which day of it, such as "Day 2 of 3 Days of
+  /// Power" or "Thanksgiving Day". Empty for a routine service.
+  final String occasion;
+
+  bool get isSpecial => serviceType == ServiceType.special;
 
   // Page 1: the programme.
   final String openingPrayerBy;
@@ -188,6 +195,7 @@ class ServiceReport {
       id: id,
       date: DateTime(when.year, when.month, when.day),
       serviceType: d['serviceType'] == 'special' ? ServiceType.special : ServiceType.routine,
+      occasion: s('occasion'),
       openingPrayerBy: s('openingPrayerBy'),
       intercessionBy: s('intercessionBy'),
       praisesBy: s('praisesBy'),
@@ -235,6 +243,7 @@ class ServiceReport {
   Map<String, dynamic> toContentMap() => {
         'date': Timestamp.fromDate(date),
         'serviceType': serviceType.name,
+        'occasion': occasion,
         'openingPrayerBy': openingPrayerBy,
         'intercessionBy': intercessionBy,
         'praisesBy': praisesBy,
@@ -267,6 +276,39 @@ class ServiceReport {
         if (treasurerSignature != null)
           'treasurerSignature': base64Encode(treasurerSignature!),
         if (elderSignature != null) 'elderSignature': base64Encode(elderSignature!),
+      };
+
+  /// The part of a special service's report that the whole congregation may
+  /// read: the programme, message, testimonies, attendance, visitors and next
+  /// week's leaders. Never the collections, the special offering, the
+  /// notifications list, the signatures or who typed it in; those stay with the
+  /// people who see the full report.
+  Map<String, dynamic> toSharedMap() => {
+        'date': Timestamp.fromDate(date),
+        'serviceType': 'special',
+        'occasion': occasion,
+        'openingPrayerBy': openingPrayerBy,
+        'intercessionBy': intercessionBy,
+        'praisesBy': praisesBy,
+        'worshipBy': worshipBy,
+        'leadersOnDuty': leadersOnDuty,
+        'announcementsBy': announcementsBy,
+        'exhortationBy': exhortationBy,
+        'exhortationTitle': exhortationTitle,
+        'exhortationReading': exhortationReading,
+        'preacher': preacher,
+        'wordTitle': wordTitle,
+        'wordReading': wordReading,
+        'wordSummary': wordSummary,
+        'testimonies': [for (final t in testimonies) t.toMap()],
+        'closingPrayerBy': closingPrayerBy,
+        'men': men,
+        'women': women,
+        'children': children,
+        'noticesBy': noticesBy,
+        'visitors': [for (final v in visitors) v.toMap()],
+        'nextWeekLeaders': nextWeekLeaders,
+        'updatedAt': FieldValue.serverTimestamp(),
       };
 
   /// Written once, when the report is first saved.

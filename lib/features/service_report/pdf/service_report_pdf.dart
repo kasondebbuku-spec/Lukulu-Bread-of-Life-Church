@@ -119,7 +119,9 @@ Future<Uint8List> buildServiceReportPdf(ServiceReport? report) async {
         pw.Row(children: [
           pw.Expanded(
               flex: 3, child: field('TYPE OF SERVICE (Routine/Special)', r?.serviceType.label)),
-          pw.Expanded(flex: 2, child: field('DATE', r == null ? null : formatDate(r.date))),
+          pw.Expanded(
+              flex: 2,
+              child: field('DATE', r == null ? null : formatDateWithDay(r.date))),
         ]),
         pw.SizedBox(height: 4),
         pw.Text('PROGRAMME', style: _bold),

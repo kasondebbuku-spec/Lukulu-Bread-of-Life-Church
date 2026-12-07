@@ -30,6 +30,7 @@ import 'widgets/pending_role_banner.dart';
 import '../account/widgets/add_phone_banner.dart';
 import 'widgets/pledge_reminder_banner.dart';
 import '../service_report/widgets/service_report_home_card.dart';
+import '../service_report/widgets/special_reports_home_card.dart';
 import '../giving/widgets/how_to_give_card.dart';
 import '../giving/widgets/sign_request_banner.dart';
 import 'widgets/quick_access_card.dart';
@@ -103,6 +104,7 @@ class DashboardScreen extends ConsumerWidget {
                   const SignRequestBanner(),
                   const HowToGiveCard(topSpace: 16),
                   const ServiceReportHomeCard(),
+                  const SpecialReportsHomeCard(),
                   const SizedBox(height: 20),
                   HeroBanner(
                     nextEvent: nextEvent,

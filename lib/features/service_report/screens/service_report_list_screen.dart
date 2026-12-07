@@ -25,6 +25,8 @@ class ServiceReportListScreen extends ConsumerWidget {
     }
     final canWrite = access!.canWriteServiceReports;
     final reports = ref.watch(serviceReportsProvider);
+    // Special services saved before sharing existed are shared now.
+    if (canWrite) ref.watch(sharedReportsSyncProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -66,6 +68,7 @@ class ServiceReportListScreen extends ConsumerWidget {
                 itemBuilder: (context, i) {
                   final r = all[i];
                   final details = [
+                    if (r.occasion.isNotEmpty) r.occasion,
                     if (r.preacher.isNotEmpty) 'Preacher: ${r.preacher}',
                     if (r.attendanceTotal > 0) 'Attendance: ${r.attendanceTotal}',
                     if (r.enteredBy.isNotEmpty) 'Entered by ${r.enteredBy}',
@@ -75,7 +78,8 @@ class ServiceReportListScreen extends ConsumerWidget {
                       key: Key('service-report-${r.id}'),
                       leading: const Icon(Icons.description_outlined,
                           color: AppColors.primary),
-                      title: Text('${formatDate(r.date)} · ${r.serviceType.label}'),
+                      title: Text(
+                          '${formatDateWithDay(r.date)} · ${r.serviceType.label}'),
                       subtitle: details.isEmpty ? null : Text(details.join('\n')),
                       isThreeLine: details.length > 1,
                       trailing: const Icon(Icons.chevron_right),

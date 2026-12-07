@@ -17,3 +17,28 @@ final serviceReportsProvider =
   if (access?.canViewServiceReports != true) return Stream.value(const []);
   return ref.watch(serviceReportRepositoryProvider).watchAll();
 });
+
+/// The special services' reports that everyone signed in may read (without the
+/// collections, special offering, notifications list or signatures).
+final sharedServiceReportsProvider =
+    StreamProvider.autoDispose<List<ServiceReport>>((ref) {
+  final user = ref.watch(authStateChangesProvider).valueOrNull;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(serviceReportRepositoryProvider).watchShared();
+});
+
+/// Shares special services' reports that were saved before sharing existed. It
+/// runs for the people who write reports, when they open their reports, and is
+/// harmless to repeat.
+final sharedReportsSyncProvider = FutureProvider.autoDispose<int>((ref) async {
+  final access = ref.watch(userRoleProvider).valueOrNull;
+  if (access?.canWriteServiceReports != true) return 0;
+  try {
+    final reports = await ref.watch(serviceReportsProvider.future);
+    return await ref
+        .read(serviceReportRepositoryProvider)
+        .publishMissingShared(reports);
+  } catch (_) {
+    return 0;
+  }
+});
