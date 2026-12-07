@@ -8,6 +8,9 @@ class Announcement {
   final String targetAudience;
   final DateTime? createdAt;
 
+  /// When the words were last corrected, or null if they never were.
+  final DateTime? editedAt;
+
   const Announcement({
     required this.id,
     required this.title,
@@ -15,6 +18,7 @@ class Announcement {
     required this.createdBy,
     required this.targetAudience,
     this.createdAt,
+    this.editedAt,
   });
 
   factory Announcement.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -26,6 +30,9 @@ class Announcement {
       createdBy: data['createdBy'] as String? ?? 'unknown',
       targetAudience: data['targetAudience'] as String? ?? 'all',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      editedAt: data['editedAt'] is Timestamp
+          ? (data['editedAt'] as Timestamp).toDate()
+          : null,
     );
   }
 

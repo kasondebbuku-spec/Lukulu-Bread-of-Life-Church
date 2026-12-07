@@ -132,6 +132,28 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     );
   }
 
+  /// Opens the announcement's words for correcting, then saves them in place.
+  Future<void> _editAnnouncement(Announcement announcement) async {
+    final draft = await showDialog<_AnnouncementDraft>(
+      context: context,
+      builder: (context) => _EditAnnouncementDialog(announcement: announcement),
+    );
+    if (draft == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(announcementsRepositoryProvider).change(
+            announcement.id,
+            title: draft.title,
+            content: draft.content,
+            targetAudience: draft.audience,
+          );
+      messenger.showSnackBar(const SnackBar(content: Text('Announcement updated.')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Could not save the change. Nothing was changed. Please try again.')));
+    }
+  }
+
   Future<void> _deleteAnnouncement(String docId) async {
     if (!await confirmDelete(context, itemLabel: 'announcement')) return;
     await ref.read(announcementsRepositoryProvider).delete(docId);
@@ -163,6 +185,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
               return _AnnouncementCard(
                 announcement: announcement,
                 canWrite: canWrite,
+                onEdit: () => _editAnnouncement(announcement),
                 onDelete: () => _deleteAnnouncement(announcement.id),
               );
             },
@@ -185,11 +208,13 @@ class _AnnouncementCard extends StatelessWidget {
   const _AnnouncementCard({
     required this.announcement,
     required this.canWrite,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final Announcement announcement;
   final bool canWrite;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -221,7 +246,17 @@ class _AnnouncementCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
-                if (canWrite)
+                if (canWrite) ...[
+                  IconButton(
+                    key: Key('edit-announcement-${announcement.id}'),
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit_outlined,
+                        color: AppColors.primaryLight, size: 20),
+                    onPressed: onEdit,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 12),
                   IconButton(
                     tooltip: 'Delete',
                     icon: const Icon(Icons.delete, color: AppColors.primaryLight, size: 20),
@@ -229,6 +264,7 @@ class _AnnouncementCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -248,7 +284,8 @@ class _AnnouncementCard extends StatelessWidget {
                 ),
                 Text(
                   'Posted by ${announcement.createdBy}'
-                  '${announcement.createdAt != null ? ' • ${formatDate(announcement.createdAt!)}' : ''}',
+                  '${announcement.createdAt != null ? ' • ${formatDate(announcement.createdAt!)}' : ''}'
+                  '${announcement.editedAt != null ? ' • edited ${formatDate(announcement.editedAt!)}' : ''}',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -259,6 +296,111 @@ class _AnnouncementCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What was typed when correcting an announcement.
+class _AnnouncementDraft {
+  const _AnnouncementDraft(this.title, this.content, this.audience);
+  final String title;
+  final String content;
+  final String audience;
+}
+
+/// The box for correcting an announcement: its title, words and audience, filled
+/// with what is there now.
+class _EditAnnouncementDialog extends StatefulWidget {
+  const _EditAnnouncementDialog({required this.announcement});
+
+  final Announcement announcement;
+
+  @override
+  State<_EditAnnouncementDialog> createState() => _EditAnnouncementDialogState();
+}
+
+class _EditAnnouncementDialogState extends State<_EditAnnouncementDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.announcement.title);
+  late final _content = TextEditingController(text: widget.announcement.content);
+  late String _audience =
+      widget.announcement.targetAudience == 'leaders' ? 'leaders' : 'all';
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _content.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context,
+        _AnnouncementDraft(_title.text.trim(), _content.text.trim(), _audience));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Announcement'),
+      scrollable: true,
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('edit-announcement-title'),
+                controller: _title,
+                decoration: const InputDecoration(labelText: 'Title'),
+                validator: (val) =>
+                    (val == null || val.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('edit-announcement-content'),
+                controller: _content,
+                decoration: const InputDecoration(
+                    labelText: 'Content', alignLabelWithHint: true),
+                minLines: 7,
+                maxLines: 14,
+                maxLength: announcementMaxLength,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (val) =>
+                    (val == null || val.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _audience,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Audience',
+                  helperText:
+                      'Changing the words does not send another phone alert.',
+                  helperMaxLines: 2,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'all', child: Text('Everyone (all members)')),
+                  DropdownMenuItem(value: 'leaders', child: Text('Leaders only')),
+                ],
+                onChanged: (value) => setState(() => _audience = value!),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(
+            key: const Key('save-announcement-edit'),
+            onPressed: _save,
+            child: const Text('Save')),
+      ],
     );
   }
 }

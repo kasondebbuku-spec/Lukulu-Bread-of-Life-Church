@@ -635,7 +635,11 @@ The app does not record who registered: that is done by the form the link opens.
 
 **Announcements.** Leaders (Elders, Deacons, Deaconesses, Pastor, Secretariat,
 Admin) can post. An announcement can be for **everyone** or for **leaders only**;
-leaders-only posts are hidden from ordinary members.
+leaders-only posts are hidden from ordinary members. To correct a mistake, tap the
+**pencil** on the announcement, change the title, words or audience, and **Save**. It
+changes in place and says *edited* with the date; **no second phone alert** is sent
+(people who already got the alert see the corrected words when they open it). The
+**trash** icon deletes it. Any leader who may post can edit or delete any announcement.
 
 **Prayer.** Anyone can submit a prayer request: tap **+** and write in the large
 box (up to 1000 characters). You see your own requests; church leaders see all of

@@ -18,6 +18,22 @@ class AnnouncementsRepository extends FirestoreRepository<Announcement> {
     alerts?.send(AlertType.announcement, id);
   }
 
+  /// Corrects the title, words or audience of an announcement. Who posted it and
+  /// when stay as they were, and nobody is alerted again: the new words simply
+  /// show wherever the announcement is read.
+  Future<void> change(
+    String id, {
+    required String title,
+    required String content,
+    required String targetAudience,
+  }) =>
+      col.doc(id).update({
+        'title': title,
+        'content': content,
+        'targetAudience': targetAudience,
+        'editedAt': FieldValue.serverTimestamp(),
+      });
+
   /// Leaders (admin/secretariat/pastor) see everything; everyone else only
   /// sees 'all' audience posts — enforced server-side, not just cosmetically.
   /// Not named `watchAll` — that's the base class's no-arg method and this

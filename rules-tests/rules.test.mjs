@@ -598,6 +598,17 @@ async function main() {
   await check('elder CAN read leaders-only announcement', () =>
     assertSucceeds(getDoc(doc(ctxFor('elder1'), 'announcements/priv1'))));
 
+  await seedDoc('announcements/fix1', { title: 'Sunday at 8', content: 'Service at 8', targetAudience: 'all', createdBy: 'Admin' });
+  const fix = { title: 'Sunday at 9', content: 'Service at 9', targetAudience: 'all', editedAt: serverTimestamp() };
+  for (const who of ['admin1', 'secretariat1', 'pastor1', 'elder1']) {
+    await check(`${who} CAN correct an announcement`, () =>
+      assertSucceeds(updateDoc(doc(ctxFor(who), 'announcements/fix1'), fix)));
+  }
+  for (const who of ['member1', 'finance1', 'hospitality1']) {
+    await check(`${who} CANNOT correct an announcement`, () =>
+      assertFails(updateDoc(doc(ctxFor(who), 'announcements/fix1'), fix)));
+  }
+
   console.log('\n--- Prayer requests ---');
   await check('member CAN read own prayer request', () =>
     assertSucceeds(getDoc(doc(ctxFor('member1'), 'prayer_requests/p1'))));
